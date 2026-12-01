@@ -17,38 +17,59 @@ The purpose of the **Intelligent Web System for Selecting Diploma Project Topic 
 
 ## 3. Functional Requirements (FR)
 
-### Module 1: Authentication & Authorization (FR-01 to FR-03)
-- **FR-01:** System shall provide JWT-based user authentication supporting student and staff university emails.
-- **FR-02:** Role-Based Access Control (RBAC) shall restrict route access according to assigned role (`STUDENT`, `SUPERVISOR`, `ADMIN`).
-- **FR-03:** Password policies shall enforce cryptographic hashing using bcrypt.
+The identifiers below follow the README and project report. These requirements describe target behavior; acceptance criteria do not imply that a feature is already implemented.
 
-### Module 2: Profile & Skill Matrix (FR-04 to FR-06)
-- **FR-04:** Students shall define and update their technical profile including primary role (Frontend, Backend, Fullstack, ML, Mobile), secondary skills, and proficiency ratings (1–5).
-- **FR-05:** Students shall specify academic interests, research tracks, and preferred development methodologies.
-- **FR-06:** System shall maintain a standardized taxonomy of software engineering and data science skills.
+### FR-01: Authentication & RBAC
+- System shall provide JWT-based user authentication supporting student and staff university emails.
+- Role-Based Access Control (RBAC) shall restrict route access according to assigned role (`STUDENT`, `SUPERVISOR`, `ADMIN`).
+- Passwords shall be stored using salted bcrypt hashes.
+- **Acceptance:** Valid credentials issue a JWT; invalid credentials are rejected. Missing or invalid tokens return HTTP 401 on protected routes, and authenticated users without permission receive HTTP 403.
 
-### Module 3: Topic Management & Catalog (FR-07 to FR-10)
-- **FR-07:** Supervisors shall create, edit, and archive thesis topics with descriptions, expected deliverables, and prerequisite skills.
-- **FR-08:** Each topic shall enforce an explicit maximum team size (default: 2 to 3 students).
-- **FR-09:** Topic catalog shall support keyword search, supervisor filtering, and prerequisite tag matching.
-- **FR-10:** Topics with accepted applications shall automatically transition to `ALLOCATED` status.
+### FR-02: Student Profile & Skill Inventory
+- Students shall define and update their technical profile including primary role (Frontend, Backend, Fullstack, ML/Data, Mobile), secondary skills, and proficiency ratings (1–5).
+- Students shall specify academic interests, research tracks, and preferred development methodologies.
+- System shall maintain a standardized taxonomy of software engineering and data science skills.
+- **Acceptance:** Students can save and retrieve their own profiles. Proficiency ratings outside 1–5 and unknown skill identifiers are rejected; students cannot modify another student's profile.
 
-### Module 4: Intelligent Matching Engine (FR-11 to FR-13)
-- **FR-11:** The engine shall calculate cosine similarity scores between student competency vectors and topic requirement vectors.
-- **FR-12:** The engine shall recommend complementary teammates to unassigned students to avoid role overlap.
-- **FR-13:** Recommendation outputs shall include explainability factors detailing which matched skills drove the recommendation score.
+### FR-03: Topic Creation & Catalog Management
+- Supervisors shall create, edit, and archive thesis topics with titles, descriptions, expected deliverables, and prerequisite skills.
+- Each topic shall define an explicit maximum team size (typically 2 to 3 students).
+- Topic catalog shall support keyword search, supervisor filtering, and prerequisite tag matching.
+- **Acceptance:** Supervisors can manage their own topics; students cannot create or edit topics. Saved prerequisites and team capacity are returned by the catalog, and search results satisfy the supplied filters.
 
-### Module 5: Team Assembly & Application Pipeline (FR-14 to FR-16)
-- **FR-14:** Students shall be able to initiate teams, send direct invitations to peers, and manage invitation responses.
-- **FR-15:** Assembled teams shall submit formal applications to an available topic along with project justification.
-- **FR-16:** Supervisors shall approve or reject team applications, with rejections providing constructive textual feedback.
+### FR-04: Intelligent Topic Recommendation
+- The engine shall rank topics using multi-criteria scoring that includes cosine similarity between student competency vectors and topic requirement vectors, research interests, and role alignment.
+- **Acceptance:** Recommendations are ordered by descending score and include the explanation defined in NFR-04. Identical inputs and scoring parameters produce identical rankings, including a stable order for tied scores; empty skill vectors do not cause a calculation error.
+
+### FR-05: Complementary Teammate Matching
+- The engine shall recommend complementary teammates to unassigned students, prioritizing missing Frontend, Backend, and ML/Data roles while considering shared interests and skill redundancy.
+- **Acceptance:** Recommendations exclude the requesting student and students already assigned to a team. For otherwise equal candidates, a candidate covering a missing role ranks above one duplicating an existing role; each result includes the explanation defined in NFR-04.
+
+### FR-06: Team Assembly & Opt-In Workflow
+- Students shall be able to initiate teams, send direct invitations to peers, and accept or decline invitations.
+- Pending invitations shall not count as accepted team members or reserve a team position.
+- **Acceptance:** Only the invited student can accept or decline an invitation. Acceptance cannot exceed team capacity or create membership in multiple teams, including when requests are processed concurrently.
+
+### FR-07: Topic Application & Approval Pipeline
+- Assembled teams shall submit formal applications to an available topic along with project justification.
+- The topic's supervisor shall approve or reject team applications, with rejections providing constructive textual feedback.
+- Topics with approved applications shall transition to `ALLOCATED` status.
+- **Acceptance:** Only the team leader can submit its application, and only the topic's supervisor can decide it. Approval validates team size, topic availability, and the quota defined in FR-08; failed approval leaves the application, topic, and allocation unchanged.
+
+### FR-08: Department Oversight & Quota Enforcement
+- Department administrators shall set supervisor team limits and monitor cohort allocation statistics, including unassigned students and remaining supervisor capacity.
+- The API shall enforce supervisor quotas when approving applications. Pending applications shall not consume approved-team capacity.
+- **Acceptance:** Only administrators can change supervisor limits. Concurrent approvals cannot exceed a supervisor's limit; an approval exceeding capacity returns HTTP 409 without a partial allocation. A limit cannot be reduced below the current number of approved teams.
 
 ---
 
 ## 4. Non-Functional Requirements (NFR)
 
-- **NFR-01 (Security):** All passwords stored with salt and bcrypt. Transport layer encrypted via TLS/HTTPS. All sensitive endpoints guarded by Bearer tokens.
-- **NFR-02 (Performance):** Algorithmic matching for cohort of 500 students computed in $\le 3.0$ seconds. API response time for typical CRUD queries under $150$ ms.
-- **NFR-03 (Usability & Responsiveness):** User interface compliant with responsive breakpoints (mobile 375px, tablet 768px, desktop 1280px+).
-- **NFR-04 (Reliability & Availability):** Database operations wrapped in ACID transactions to eliminate partial or race-condition allocations.
-- **NFR-05 (Observability):** Structured logging on all API endpoints and health check probes (`/health`).
+- **NFR-01 (Security & Authorization):** All passwords shall be stored with salt and bcrypt. Deployed environments shall use TLS/HTTPS; local development may use HTTP. All protected endpoints shall enforce JWT Bearer validation and RBAC, returning HTTP 401 for missing or invalid credentials and HTTP 403 for insufficient permissions.
+- **NFR-02 (Performance & Latency):** Algorithmic matching for a cohort of up to 500 candidate profiles shall complete in $\le 3.0$ seconds. Typical CRUD queries shall target API response times under $150$ ms. Verification shall record the dataset, hardware, software versions, timing boundaries, and repeated-run results.
+- **NFR-03 (Usability & Responsiveness):** User interfaces shall adapt to viewport widths from 375px to 1440px, including tablet 768px and desktop 1280px, without horizontal scrolling or layout breakage.
+- **NFR-04 (Algorithmic Explainability):** Every topic and teammate recommendation shall return a score and an `explainability` object in JSON with human-readable reasons and a breakdown of scoring criteria, weights, contributions, matched skills, and relevant role coverage. The reported contributions shall reproduce the final score within the documented rounding tolerance.
+
+### Supporting Reliability & Observability Constraints
+- Database operations affecting memberships, application decisions, topic allocation, and supervisor quotas shall use ACID transactions with concurrency controls that preserve the limits in FR-06 to FR-08.
+- Structured logging shall cover API requests without recording passwords or tokens; a health check shall be available at `/health`.
