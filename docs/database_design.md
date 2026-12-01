@@ -1,6 +1,6 @@
 # Database Design
 
-This document specifies the PostgreSQL target model for FR-01 through FR-08. The [editable ER diagram](diagrams/database_er_diagram.mmd) and its [SVG export](diagrams/database_er_diagram.svg) describe the same schema. SQLAlchemy models, Alembic migrations, and the constraints below remain to be implemented in Stage 2 and the later workflow stage.
+This document specifies the PostgreSQL model for FR-01 through FR-08. The [editable ER diagram](diagrams/database_er_diagram.mmd) and its [SVG export](diagrams/database_er_diagram.svg) describe the same schema. SQLAlchemy entity models and the initial Alembic migration implement the 14 tables and database constraints below. Transactional API rules, authorization, and workflow services remain separate implementation steps.
 
 ## Entities and Relationships
 
@@ -86,7 +86,7 @@ In addition to primary and unique indexes, plan indexes for `TOPIC(supervisor_id
 
 ## Verification Plan
 
-These checks belong to implementation and integration testing; they are not reported as passing database tests at the design stage.
+Database constraint checks are implemented in `backend/tests/test_models.py` and run against a migrated PostgreSQL test database. Authorization, ownership, aggregate capacity, and concurrent API scenarios below remain planned for their corresponding implementation steps.
 
 | Requirement | Database and API scenarios |
 |---|---|

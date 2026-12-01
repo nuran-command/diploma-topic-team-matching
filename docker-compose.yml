@@ -26,7 +26,7 @@ services:
     container_name: diploma_backend
     restart: unless-stopped
     environment:
-      DATABASE_URL: postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@db:5432/${POSTGRES_DB:-diploma_matching_db}
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@db:5432/${POSTGRES_DB:-diploma_matching_db}
       SECRET_KEY: ${SECRET_KEY:-diploma-secret-key-change-in-production}
     ports:
       - "8000:8000"

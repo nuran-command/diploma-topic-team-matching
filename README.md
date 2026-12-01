@@ -122,7 +122,7 @@ Visual diagrams:
 ## 7. Setup, Execution, and Testing Instructions
 
 ### 7.1 Prerequisites
-- **Python:** 3.10+ (tested on Python 3.11 / 3.12)
+- **Python:** 3.11+ (backend container uses Python 3.11)
 - **Node.js:** 18.x or higher & `npm`
 - **Docker & Docker Compose:** *(optional, for one-command containerized run)*
 
@@ -176,6 +176,24 @@ uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 - Swagger UI Documentation: `http://localhost:8000/docs`
 - Health check: `http://localhost:8000/health`
 
+#### Database Connection & Migrations
+
+The backend uses async SQLAlchemy with `asyncpg`. From the repository root, start PostgreSQL:
+
+```bash
+docker compose up -d db
+```
+
+From `backend/`, with the virtual environment activated:
+
+```bash
+cp .env.example .env
+alembic current
+alembic upgrade head
+```
+
+`DATABASE_URL` uses `postgresql+asyncpg://`. Local Python commands connect to `localhost:5432`; the backend container connects to `db:5432`. The initial migration creates the 14 tables in the ER model. Authentication and business endpoints are separate implementation steps.
+
 #### Frontend Setup & Execution
 ```bash
 # Open a new terminal and navigate to frontend directory
@@ -208,6 +226,16 @@ tests/test_main.py::test_root_endpoint PASSED                            [ 50%]
 tests/test_main.py::test_health_check_endpoint PASSED                    [100%]
 ============================== 2 passed in 0.12s ==============================
 ```
+
+Database constraint tests in `tests/test_models.py` require a separate PostgreSQL database whose name ends in `_test`. Apply the migration to that database first:
+
+```bash
+docker compose exec db createdb -U postgres diploma_matching_test
+DATABASE_URL=postgresql+asyncpg://postgres:postgres@localhost:5432/diploma_matching_test alembic upgrade head
+TEST_DATABASE_URL=postgresql+asyncpg://postgres:postgres@localhost:5432/diploma_matching_test pytest -v
+```
+
+The database tests roll back their inserted records. Without `TEST_DATABASE_URL`, they are skipped and the two existing endpoint tests still run. Authentication, team-capacity transactions, and quota-enforcement API tests will be added with their implementation.
 
 #### Frontend Build & Type Validation
 ```bash

@@ -71,9 +71,9 @@ Acceptance checks below are planned verification scenarios, not existing automat
 
 ## Implementation Status and Remaining Design Work
 
-Current backend code implements only the root and health endpoints, application configuration, and an ORM base. Authentication, business routes, database sessions, migrations, matching, and transactional workflows remain planned.
+Current backend code includes the root and health endpoints, application configuration, typed entity models, and an initial Alembic migration. Authentication, business routes, request-scoped database sessions, matching, and transactional workflows remain planned.
 
-The ER diagram and its SVG export now share one source model. Supervisor quotas, research interests, role coverage, accepted-membership uniqueness, and allocation constraints are specified in the [database design](../database_design.md); their SQLAlchemy/Alembic implementation and PostgreSQL integration checks remain pending. Matching formulas, weights, and an example explanation response also remain to be specified.
+The ER diagram and its SVG export share one source model. The [database design](../database_design.md), entity models, and migration cover supervisor quotas, research interests, role coverage, accepted-membership uniqueness, and allocation constraints. API transactions enforcing aggregate capacity limits remain to be implemented. Matching formulas, weights, and an example explanation response also remain to be specified.
 
 ## Editing and Exporting
 
