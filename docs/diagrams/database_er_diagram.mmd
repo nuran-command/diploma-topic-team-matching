@@ -1,9 +1,13 @@
 erDiagram
-    USER ||--o{ STUDENT_PROFILE : has
-    USER ||--o{ TOPIC : proposes
+    direction LR
+    accTitle: Diploma topic and team matching relational model
+    accDescr: Users have role-specific profiles. Shared interest and skill catalogs support recommendations. Supervisor quotas, team capacity, invitation consent, and application decisions are enforced by constraints and transactional services described in database_design.md.
+
+    USER ||--o| STUDENT_PROFILE : has
+    USER ||--o| SUPERVISOR_PROFILE : has
     USER {
         int id PK
-        string email
+        string email UK
         string hashed_password
         string role "STUDENT | SUPERVISOR | ADMIN"
         string full_name
@@ -12,20 +16,29 @@ erDiagram
 
     STUDENT_PROFILE ||--o{ STUDENT_SKILL : possesses
     STUDENT_PROFILE ||--o{ TEAM_MEMBER : participates
+    STUDENT_PROFILE ||--o{ STUDENT_INTEREST : declares
+    STUDENT_PROFILE ||--o{ TEAM : leads
     STUDENT_PROFILE {
         int id PK
-        int user_id FK
-        string student_id
-        string primary_role "FRONTEND | BACKEND | FULLSTACK | ML | MOBILE"
+        int user_id FK, UK
+        string student_id UK
+        string primary_role "Development role"
         float gpa
         string bio
+        text preferred_methodologies
+    }
+
+    SUPERVISOR_PROFILE ||--o{ TOPIC : proposes
+    SUPERVISOR_PROFILE {
+        int user_id PK, FK
+        int max_teams "Nonnegative approved-team limit"
     }
 
     SKILL ||--o{ STUDENT_SKILL : categorized_in
     SKILL ||--o{ TOPIC_PREREQUISITE : required_by
     SKILL {
         int id PK
-        string name
+        string name UK
         string category
     }
 
@@ -40,9 +53,10 @@ erDiagram
     TOPIC ||--o{ APPLICATION : receives
     TOPIC {
         int id PK
-        int supervisor_id FK
+        int supervisor_id FK "SUPERVISOR_PROFILE.user_id"
         string title
         string description
+        text expected_deliverables
         int max_team_size
         string status "AVAILABLE | ALLOCATED | ARCHIVED"
     }
@@ -54,12 +68,37 @@ erDiagram
         int min_proficiency
     }
 
-    TEAM ||--o{ TEAM_MEMBER : comprises
+    INTEREST ||--o{ STUDENT_INTEREST : selected_by
+    INTEREST ||--o{ TOPIC_INTEREST : describes
+    INTEREST {
+        int id PK
+        string name UK
+    }
+
+    STUDENT_INTEREST {
+        int profile_id PK, FK
+        int interest_id PK, FK
+    }
+
+    TOPIC ||--o{ TOPIC_INTEREST : covers
+    TOPIC_INTEREST {
+        int topic_id PK, FK
+        int interest_id PK, FK
+    }
+
+    TOPIC ||--o{ TOPIC_ROLE : seeks
+    TOPIC_ROLE {
+        int topic_id PK, FK
+        string role PK "Development role"
+    }
+
+    TEAM ||--|{ TEAM_MEMBER : comprises
     TEAM ||--o{ APPLICATION : submits
     TEAM {
         int id PK
         string name
-        int leader_id FK
+        int leader_id FK "STUDENT_PROFILE.id"
+        int max_team_size
         string status "FORMING | LOCKED | APPROVED"
         datetime created_at
     }
@@ -68,7 +107,7 @@ erDiagram
         int id PK
         int team_id FK
         int profile_id FK
-        string role_in_team
+        string role_in_team "Development role"
         string invitation_status "INVITED | ACCEPTED | DECLINED"
     }
 
@@ -76,7 +115,9 @@ erDiagram
         int id PK
         int team_id FK
         int topic_id FK
+        text justification
         string status "PENDING | APPROVED | REJECTED"
         string feedback
         datetime submitted_at
+        datetime decided_at
     }

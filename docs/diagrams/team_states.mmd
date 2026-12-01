@@ -1,0 +1,9 @@
+stateDiagram-v2
+    accTitle: Team roster lifecycle
+    accDescr: Creating a team accepts its leader. Submitting an application freezes the roster until rejection or approval, and approval finalizes the team.
+
+    [*] --> FORMING: Create team with accepted leader
+    FORMING --> LOCKED: Leader submits application
+    LOCKED --> FORMING: Supervisor rejects application
+    LOCKED --> APPROVED: Supervisor approves application
+    APPROVED --> [*]

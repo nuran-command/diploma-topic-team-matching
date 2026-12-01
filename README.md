@@ -115,6 +115,7 @@ Visual diagrams:
 - [Readable Vector Architecture (.svg)](docs/diagrams/system_architecture.svg)
 - [Database ER Diagram (.mmd)](docs/diagrams/database_er_diagram.mmd)
 - [Readable Database ER Diagram (.svg)](docs/diagrams/database_er_diagram.svg)
+- [Database constraints and transaction design](docs/database_design.md)
 
 ---
 

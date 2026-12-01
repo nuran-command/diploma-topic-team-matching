@@ -1,0 +1,100 @@
+# Database Design
+
+This document specifies the PostgreSQL target model for FR-01 through FR-08. The [editable ER diagram](diagrams/database_er_diagram.mmd) and its [SVG export](diagrams/database_er_diagram.svg) describe the same schema. SQLAlchemy models, Alembic migrations, and the constraints below remain to be implemented in Stage 2 and the later workflow stage.
+
+## Entities and Relationships
+
+| Entity | Responsibility and keys |
+|---|---|
+| `USER` | Account, email, password hash, and access role. `id` is the primary key; email is unique ignoring case. |
+| `STUDENT_PROFILE` | Student identity, development role, optional GPA/bio/methodology preferences. `user_id` and `student_id` are each unique; `user_id` references `USER.id`. A user has zero or one student profile. |
+| `SUPERVISOR_PROFILE` | Supervisor quota. `user_id` is both the primary key and a foreign key to `USER.id`; `max_teams` limits approved teams, not topics or pending applications. A user has zero or one supervisor profile. |
+| `SKILL` | Shared technical-skill taxonomy with a unique name and a category. |
+| `STUDENT_SKILL` | Self-declared proficiency in a skill. `profile_id` references `STUDENT_PROFILE.id`; `skill_id` references `SKILL.id`. Each profile/skill pair is unique. |
+| `INTEREST` | Shared research-domain and interest taxonomy with a unique name. |
+| `STUDENT_INTEREST` | Many-to-many profile/interest relation. Both foreign keys form the composite primary key. |
+| `TOPIC` | Supervisor-owned topic, description, expected deliverables, maximum team size, and availability. `supervisor_id` references `SUPERVISOR_PROFILE.user_id`. |
+| `TOPIC_PREREQUISITE` | Required skill and minimum proficiency. Each topic/skill pair is unique. |
+| `TOPIC_INTEREST` | Many-to-many topic/interest relation. Both foreign keys form the composite primary key. |
+| `TOPIC_ROLE` | Desired development-role coverage for a topic. `(topic_id, role)` is the composite primary key; `topic_id` references `TOPIC.id`. |
+| `TEAM` | Team name, leader, maximum team size, status, and creation time. `leader_id` references `STUDENT_PROFILE.id`. |
+| `TEAM_MEMBER` | Team invitation and membership record. Each team/profile pair is unique. Only `ACCEPTED` records count as membership; pending invitations do not reserve a place. |
+| `APPLICATION` | Team application for a topic, justification, decision feedback, and submission/decision times. `team_id` and `topic_id` reference their respective entities. Rejected submissions remain as history. |
+
+The original core entities and integer primary keys are retained. Supervisor quotas, shared interests, topic roles, and missing workflow fields extend that model. There is one role per account: `STUDENT`, `SUPERVISOR`, or `ADMIN`. Profile creation and topic management must verify the account role; foreign keys alone cannot enforce that a referenced account has the right role. Department administrators use `USER` without a separate profile table.
+
+Development roles use the existing labels `FRONTEND`, `BACKEND`, `FULLSTACK`, `ML`, and `MOBILE`. `ML` represents the ML/Data role named in the requirements. `STUDENT_PROFILE.primary_role`, `TEAM_MEMBER.role_in_team`, and `TOPIC_ROLE.role` use the same role vocabulary. The team role is selected when membership is created and is not silently changed when a student edits their profile.
+
+Skill proficiency and research interests use shared catalogs so matching compares the same dimensions across profiles and topics. Preferences about development methodologies remain optional descriptive text; they are not a numeric matching criterion. GPA and biography are optional and are not assumed to influence recommendation scores. The older SVG-only fields `verified` and `years_exp` are excluded because no competency-verification workflow is specified.
+
+## Database Constraints
+
+Diagram fields are required unless stated otherwise. GPA, biography, and methodology preferences are optional. Application feedback is optional except for a rejection; `decided_at` is null while an application is pending and required after a decision. PostgreSQL timestamps use time zone information; the API serializes them in UTC.
+
+| Entity | Planned database enforcement |
+|---|---|
+| `USER` | Case-insensitive unique index on email; check that email is trimmed and nonempty; allowed account-role values. The API normalizes email before storage and login. |
+| `STUDENT_PROFILE` | Unique `user_id`; unique, nonempty `student_id`; allowed development-role values. |
+| `SUPERVISOR_PROFILE` | Primary/foreign key `user_id`; `CHECK (max_teams >= 0)`. New supervisors start with zero capacity until an administrator sets their quota. |
+| `SKILL`, `INTEREST` | Case-insensitive unique names; names are trimmed and nonempty. Catalog identifiers remain stable when labels change. |
+| `STUDENT_SKILL` | Unique `(profile_id, skill_id)`; `CHECK (proficiency_level BETWEEN 1 AND 5)`. A missing skill row represents no declared proficiency. |
+| `TOPIC_PREREQUISITE` | Unique `(topic_id, skill_id)`; `CHECK (min_proficiency BETWEEN 1 AND 5)`. |
+| `STUDENT_INTEREST`, `TOPIC_INTEREST` | Composite primary keys reject duplicate selections; foreign keys reject unknown catalogs or owners. |
+| `TOPIC_ROLE` | Composite primary key rejects duplicate desired roles; values come from the development-role vocabulary. |
+| `TOPIC`, `TEAM` | `CHECK (max_team_size >= 2)` and nonempty title/name; allowed status values. A default maximum of 3 supports the expected 2–3-person teams without hard-coding 3 as a permanent upper bound. |
+| `TEAM_MEMBER` | Unique `(team_id, profile_id)`; partial unique index on `profile_id` where `invitation_status = 'ACCEPTED'`; allowed invitation and development-role values. |
+| `APPLICATION` | Partial unique index on `(team_id, topic_id)` where status is `PENDING` or `APPROVED`; a partial unique index on `team_id` where status is `PENDING`; separate partial unique indexes on `team_id` and `topic_id` where status is `APPROVED`. Justification is nonempty. A rejection requires nonempty feedback. |
+| `APPLICATION` timestamps | `PENDING` requires no decision time; `APPROVED` and `REJECTED` require `decided_at >= submitted_at`. |
+
+The ER `UK` markers identify individually unique columns; composite and partial uniqueness is defined in this table, not by marking every participating column as individually unique. For email and catalog names, the marker represents case-insensitive uniqueness implemented by a functional index.
+
+Accepted-membership uniqueness prevents a student from belonging to two teams while allowing pending invitations from different teams. Application indexes ensure one approved topic per team and one approved team per topic. A rejected team/topic pair may be submitted again as a new application; an existing pending or approved pair cannot be duplicated.
+
+## Transactional Invariants
+
+Foreign keys and row-level checks cannot count accepted team members or compare a supervisor's approved-team count with a quota stored in another row. These rules require an API transaction with a shared locking protocol, plus the database uniqueness constraints above. The target isolation level is PostgreSQL `READ COMMITTED`; dependent reads occur after obtaining the coordinating lock so a waiting transaction sees the preceding commit.
+
+| Operation | Lock order and required checks |
+|---|---|
+| Create team | Lock the leader's `STUDENT_PROFILE` row; verify no accepted membership. Insert the team and its leader's `ACCEPTED` membership in one transaction. |
+| Send or accept invitation | Lock the invited student's profile, then `TEAM`, then the existing `TEAM_MEMBER` invitation if present. Sending verifies that the sender is the team leader and the team is `FORMING`. Acceptance verifies the recipient, `INVITED` status, a `FORMING` team, no existing membership, and available team capacity. |
+| Decline invitation | Lock the recipient's profile, then team, then invitation. Verify the recipient and `INVITED` status before setting `DECLINED`. |
+| Submit application | Lock `TEAM`, then `TOPIC`. Verify the caller is the accepted leader, the team is `FORMING`, the topic is `AVAILABLE`, and the accepted roster is nonempty and within both maximum sizes. Insert a `PENDING` application and set the team to `LOCKED` atomically. |
+| Approve application | Lock `SUPERVISOR_PROFILE`, then `TEAM`, then `TOPIC`, then `APPLICATION`. Verify topic ownership, pending application, `LOCKED` team, valid accepted roster, available topic, and approved-team count below quota. Set application to `APPROVED`, topic to `ALLOCATED`, and team to `APPROVED` atomically. |
+| Reject application | Lock `SUPERVISOR_PROFILE`, then `TEAM`, then `TOPIC`, then `APPLICATION`. Verify ownership, pending status, and `LOCKED` team; save `REJECTED`, nonempty feedback, and decision time, and return the team to `FORMING` atomically. |
+| Change quota | Lock `SUPERVISOR_PROFILE`; count its approved teams after obtaining the lock. Reject a negative quota or one below the current approved-team count. |
+
+All membership changes take the student profile lock before the team lock. Approval and quota updates use the same supervisor profile row as their coordination point. Team capacity edits take the team lock, require `FORMING` status, and cannot reduce the maximum below its accepted-member count. Changes to an available topic's capacity take its topic lock; approval checks the current value. Code must not acquire these locks in the reverse order. When an operation needs multiple rows of the same kind, lock them in ascending primary-key order.
+
+A team leader must have an `ACCEPTED` membership in that team. Every team has one leader; pending or declined invitation records do not satisfy this rule. Team creation ensures the leader and membership exist together. Leadership transfer and member removal are outside the initial workflow; any future implementation must preserve leader membership and use the same locking protocol.
+
+`FORMING` teams can receive accepted members. Submitting an application freezes the roster as `LOCKED`; no new membership can be accepted into a locked or approved team. In the initial workflow a team submits one pending application at a time, enforced by both the team transaction and a partial unique index. After rejection it returns to `FORMING`, can accept further members within capacity, and can apply again. Successful approval makes both the roster and allocation final for that workflow.
+
+Quota counts are derived from `APPROVED` applications joined to topics through `supervisor_id`; no separate mutable allocation counter is stored. Supervisor ownership cannot be reassigned during the initial workflow. Pending applications consume no quota. A rejected decision consumes no quota. A topic or team already allocated to another approved application returns a conflict.
+
+Archived topics reject new applications and approval; existing pending applications remain available to their supervisor for rejection with feedback. An allocated topic cannot be archived or reopened in the initial workflow. Changing an approved allocation later requires an explicit administrative workflow that takes the supervisor lock and updates all affected records atomically.
+
+No state change is committed after a failed capacity, quota, ownership, or status check. A repeated acceptance or approval cannot create another membership or allocation. API conflict and retry behavior follows the [sequence design notes](diagrams/README.md#failures-and-retries).
+
+## Referential Integrity and Deletion
+
+Deleting a profile's skill/interest selection or a topic's prerequisite/interest/role selection removes only that association row. Referenced catalog entries, users, profiles, teams, topics, and applications use restrictive foreign-key deletion in the initial model. Topics are archived instead of deleting allocation history. Account deactivation or erasure requires a separate policy; it is not inferred from an unrestricted cascade.
+
+## Query Indexes
+
+In addition to primary and unique indexes, plan indexes for `TOPIC(supervisor_id, status)`, `TEAM(leader_id)`, `TEAM_MEMBER(team_id, invitation_status)`, `APPLICATION(topic_id, status)`, and `APPLICATION(team_id, status)`. These support catalogs, accepted-roster checks, pending reviews, and quota aggregation. Index the reverse side of taxonomy associations (`skill_id` and `interest_id`) for candidate filtering; composite primary keys already cover owner-first interest lookups. Actual query plans and latency must be checked against the Stage 2 and matching datasets rather than assuming an index proves NFR-02.
+
+## Verification Plan
+
+These checks belong to implementation and integration testing; they are not reported as passing database tests at the design stage.
+
+| Requirement | Database and API scenarios |
+|---|---|
+| FR-01, FR-02 | Duplicate email with different casing is rejected; one profile per student; unknown skill IDs and proficiency outside 1–5 are rejected; profile ownership is enforced. |
+| FR-03, FR-04, FR-05 | Interests, prerequisite skills, and desired roles round-trip through their shared catalogs without duplicate associations. |
+| FR-06 | Leader membership is created atomically; concurrent invitations to two teams allow at most one acceptance; competing acceptances for the last place cannot overfill a team. |
+| FR-07 | Duplicate active applications are rejected; only the owning supervisor decides; approved team/topic uniqueness holds; rejected applications keep feedback and permit a later submission. |
+| FR-08 | Two concurrent approvals for one remaining supervisor slot produce one approval and one conflict; simultaneous quota reduction cannot invalidate an approved allocation. |
+| Supporting reliability constraints | A failure before commit leaves no partial membership or allocation; locked rosters cannot change; database errors roll back the entire operation. |
+
+Concurrency checks must use independent database connections against PostgreSQL, including approvals, quota edits, and final-slot membership acceptance. SQLite or sequential request tests do not establish these locking guarantees.

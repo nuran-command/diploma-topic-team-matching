@@ -24,7 +24,7 @@ sequenceDiagram
             Workflow->>DB: ROLLBACK
             Workflow-->>API: Forbidden
             API-->>UI: HTTP 403
-        else Application is not pending, team is already approved, or topic is unavailable
+        else Application is not pending, team is not locked, or topic is unavailable
             Workflow->>DB: ROLLBACK
             Workflow-->>API: Allocation conflict
             API-->>UI: HTTP 409
