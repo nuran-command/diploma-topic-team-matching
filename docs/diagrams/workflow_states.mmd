@@ -1,0 +1,21 @@
+stateDiagram-v2
+    accTitle: Invitation and application lifecycles
+    accDescr: Invitations require the invitee's consent. Applications remain pending after failed approval and are decided only by their topic's supervisor.
+
+    state "Team invitation" as Invitation {
+        [*] --> INVITED: Student sends invitation
+        INVITED --> ACCEPTED: Invitee accepts after checks pass
+        INVITED --> DECLINED: Invitee declines
+        note left of INVITED: Failed checks return 409 without a state change
+        ACCEPTED --> [*]
+        DECLINED --> [*]
+    }
+
+    state "Topic application" as Application {
+        [*] --> PENDING: Team leader submits eligible team
+        PENDING --> APPROVED: Supervisor approves after checks pass
+        PENDING --> REJECTED: Topic supervisor rejects with feedback
+        note left of PENDING: Failed checks return 409 without a state change
+        APPROVED --> [*]
+        REJECTED --> [*]
+    }

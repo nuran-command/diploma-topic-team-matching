@@ -1,0 +1,37 @@
+flowchart LR
+    accTitle: User roles and use cases
+    accDescr: Student, supervisor, and administrator use cases mapped to FR-01 through FR-08. Authentication is required for protected actions.
+
+    Student["Student"]
+    Supervisor["Thesis Supervisor"]
+    Admin["Department Admin"]
+
+    subgraph System["Diploma Topic and Team Matching System"]
+        Login(["Authenticate<br/>FR-01"])
+        Profile(["Maintain skill and interest profile<br/>FR-02"])
+        Browse(["Browse and filter topics<br/>FR-03"])
+        Topics(["Manage own topics<br/>FR-03"])
+        TopicMatch(["View topic recommendations and reasons<br/>FR-04, NFR-04"])
+        PeerMatch(["Find complementary teammates and reasons<br/>FR-05, NFR-04"])
+        Teams(["Create team and send invitations<br/>FR-06"])
+        Respond(["Accept or decline own invitation<br/>FR-06"])
+        Apply(["Submit team application as leader<br/>FR-07"])
+        Decide(["Approve or reject own topic applications<br/>FR-07, FR-08"])
+        Quotas(["Set supervisor team limits<br/>FR-08"])
+        Monitor(["Monitor allocations and unassigned students<br/>FR-08"])
+    end
+
+    Student --- Login
+    Supervisor --- Login
+    Admin --- Login
+    Student --- Profile
+    Student --- Browse
+    Student --- TopicMatch
+    Student --- PeerMatch
+    Student --- Teams
+    Student --- Respond
+    Student --- Apply
+    Supervisor --- Topics
+    Supervisor --- Decide
+    Admin --- Quotas
+    Admin --- Monitor

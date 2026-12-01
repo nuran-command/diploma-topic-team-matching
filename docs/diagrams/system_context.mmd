@@ -1,0 +1,15 @@
+flowchart LR
+    accTitle: System context
+    accDescr: Three university roles interact with the diploma topic and team matching system. No external identity provider or university integration is assumed.
+
+    Student["Student"]
+    Supervisor["Thesis Supervisor"]
+    Admin["Department Admin"]
+    System["Diploma Topic and Team Matching System<br/>Web client, API, matching engine, and database"]
+
+    Student -->|Profile, interests, invitations, applications| System
+    System -->|Topics, teammate recommendations, explanations, decisions| Student
+    Supervisor -->|Topic proposals and application decisions| System
+    System -->|Applicant profiles and supervision load| Supervisor
+    Admin -->|Supervisor team limits| System
+    System -->|Allocation statistics and unassigned students| Admin

@@ -1,0 +1,21 @@
+flowchart TB
+    accTitle: Local Docker Compose deployment
+    accDescr: The browser downloads the React build from Nginx on port 5173 and calls FastAPI directly on port 8000. PostgreSQL is on the Compose network with a persistent volume and a development port mapping.
+
+    Browser["Browser on developer machine"]
+
+    subgraph Compose["Local Docker Compose host"]
+        subgraph Network["Default Compose network"]
+            Frontend["frontend: Nginx<br/>Static React build<br/>Host 5173 to container 80"]
+            Backend["backend: Uvicorn and FastAPI<br/>Host 8000 to container 8000"]
+            Database[("db: PostgreSQL 16<br/>Host 5432 to container 5432")]
+        end
+        Volume[("postgres_data<br/>Persistent database storage")]
+    end
+
+    Browser -->|HTTP: localhost:5173, HTML and assets| Frontend
+    Browser -->|HTTP: localhost:8000, REST JSON| Backend
+    Backend -.->|Planned SQLAlchemy async connection: db:5432| Database
+    Database -->|/var/lib/postgresql/data| Volume
+    Database -.->|Healthy before backend starts| Backend
+    Backend -.->|Service started before frontend| Frontend

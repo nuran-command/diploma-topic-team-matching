@@ -1,0 +1,79 @@
+# Architecture Diagrams
+
+The editable sources in this directory describe the target design. Their presence does not mean the corresponding API or database functionality is implemented. Requirement identifiers follow [the SRS](../requirements.md).
+
+## Diagram Index
+
+| View | Editable source | Readable export | Purpose and scope |
+|---|---|---|---|
+| System Context | [Mermaid](system_context.mmd) | [SVG](system_context.svg) | System boundary, three user roles, and exchanged data. |
+| Use Case | [Mermaid](use_cases.mmd) | [SVG](use_cases.svg) | Role-specific actions for FR-01 through FR-08. Mermaid flowchart notation represents actors and use cases; this is not a native UML use-case model. |
+| Component / Container | [Mermaid](system_architecture.mmd) | [SVG](system_architecture.svg) | Existing logical layers, backend services, interfaces, and data stores. |
+| Deployment | [Mermaid](deployment.mmd) | [SVG](deployment.svg) | Local Docker Compose services, host ports, network, startup dependencies, and persistent storage. |
+| ER | [Mermaid](database_er_diagram.mmd) | [SVG](database_er_diagram.svg) | Existing preliminary relational model for users, skills, topics, teams, and applications. |
+| Sequence: invitation acceptance | [Mermaid](invitation_sequence.mmd) | [SVG](invitation_sequence.svg) | Consent, ownership checks, concurrent membership changes, and team capacity. |
+| Sequence: application approval | [Mermaid](approval_sequence.mmd) | [SVG](approval_sequence.svg) | Supervisor ownership, quota checks, atomic allocation, and failure responses. |
+| State | [Mermaid](workflow_states.mmd) | [SVG](workflow_states.svg) | Invitation and application states, successful transitions, and rejected attempts. |
+
+## Design Decisions and Limitations
+
+### Context and use cases
+
+The system contains the React client, FastAPI application, matching engine, and PostgreSQL database. Students, supervisors, and department administrators are external actors. University email authentication does not assume an existing SSO provider or integration with an AITU information system; neither integration is implemented or required by these diagrams.
+
+The use-case view separates student actions, supervisor decisions, and administrator quota management. Protected actions require JWT validation, RBAC, and resource ownership checks. A role check alone does not authorize access to another student's profile or another supervisor's applications. Exceptions include invalid credentials (401), insufficient permissions (403), missing resources (404), and workflow conflicts (409).
+
+### Components and deployment
+
+The existing component view represents logical modules inside one FastAPI application, not separate deployed microservices. Keeping matching and workflow logic in this application avoids additional service infrastructure for a two-person project. The limitation is that CPU-bound matching must be measured and must not block unrelated API requests.
+
+The deployment view follows the current [Docker Compose file](../../docker-compose.yml). The browser downloads the React build from Nginx at `localhost:5173` and calls FastAPI directly at `localhost:8000`; Nginx is not configured as an API reverse proxy. PostgreSQL is available to containers as `db:5432`, with a development host mapping at `localhost:5432`. The `postgres_data` volume retains data across container restarts.
+
+The backend waits for the database health check; the frontend depends on backend startup, which does not guarantee API readiness. The SQLAlchemy connection is shown as planned because the current application has no database session. The diagram describes local HTTP development. A production TLS endpoint, restricted database exposure, and production readiness checks require a separate deployment configuration.
+
+### Invitation acceptance
+
+The planned transaction locks the invited student's row, then the team, then the invitation. Locking the student serializes attempts to join different teams; locking the team serializes attempts to fill its last position. All membership-changing operations must follow the same lock order and enforce database uniqueness for accepted membership. Pending invitations do not reserve capacity.
+
+An invitation remains `INVITED` when acceptance fails. It becomes `ACCEPTED` only after membership is committed, or `DECLINED` when its recipient declines it. Missing resources return 404; attempts by another user return 403. A full or locked team, an already processed invitation, or existing membership returns 409 with no partial update. This uses the existing ER model's invitation status on `TEAM_MEMBER`; a separate invitation table is an alternative if invitation history is needed later.
+
+### Application approval and quotas
+
+The planned transaction locks the supervisor quota row before the team, topic, and application. All approvals for that supervisor, quota edits, and future operations changing approved allocations must acquire the same supervisor lock. The approved-team count is read after obtaining that lock. Checking a cached or earlier count would allow concurrent approvals to exceed the limit.
+
+Approval revalidates topic ownership, pending application status, team eligibility, topic availability, and remaining supervisor capacity. Application status, topic allocation, and team status change in one transaction. A quota or allocation conflict returns 409 and leaves the application pending. A different supervisor receives 403. Missing resources return 404. Rejection requires feedback and does not consume quota.
+
+Pending applications do not consume supervisor capacity. Reducing a quota below the number of already approved teams is rejected. Row locking is preferred over an unprotected read-then-write counter because it serializes decisions affecting the same supervisor while allowing other supervisors' decisions to proceed independently. Database constraints remain necessary as an additional integrity boundary.
+
+### Failures and retries
+
+The sequence diagrams show successful requests and significant authorization, capacity, and transaction failures. They assume that referenced resources exist; 404 handling is described above to keep the interaction diagrams readable. On a database timeout or transaction abort, the service rolls back and returns 503. Clients reload the current resource before deciding whether to retry. An interrupted response after commit is ambiguous to the client; a repeated operation must not create a second membership or allocation, and may return 409 for an already completed transition. No automatic retry loop is assumed.
+
+## Requirement Traceability
+
+Acceptance checks below are planned verification scenarios, not existing automated test results.
+
+| Requirement | Design evidence | Planned acceptance check |
+|---|---|---|
+| FR-01 | Use Case; Component / Container; both Sequence views | Valid login issues JWT; missing/invalid JWT returns 401; a disallowed role returns 403. |
+| FR-02 | Use Case; existing ER | Save and reload own profile; reject invalid proficiency and edits to another student's profile. |
+| FR-03 | Use Case; existing ER | Supervisor manages own topics; catalog filters return matching topics; invalid capacity is rejected. |
+| FR-04 | System Context; Use Case; Component / Container | Topic scores are descending and deterministic; empty skill vectors cause no calculation error. |
+| FR-05 | System Context; Use Case; Component / Container | Exclude self and assigned students; prefer missing role coverage when other criteria are equal. |
+| FR-06 | Invitation Sequence; State; existing ER | Only invitee can accept; concurrent acceptance cannot exceed capacity or join multiple teams. |
+| FR-07 | Approval Sequence; State; existing ER | Only leader submits and topic owner decides; approval updates all allocation state atomically. |
+| FR-08 | System Context; Use Case; Approval Sequence | Last-slot concurrent approvals cannot exceed the quota; invalid quota reduction is rejected. |
+| NFR-01 | Use Case; both Sequence views; deployment limitations | Verify 401/403, resource ownership, password hashing, and TLS in the deployed environment. |
+| NFR-02 | Component / Container; deployment environment | Benchmark matching with up to 500 profiles; record timings, environment, and repeated runs against the SRS targets. |
+| NFR-03 | [Existing design mockups](../../design/index.html) | Frontend owner checks widths from 375px to 1440px; desktop mockups alone do not verify responsiveness. |
+| NFR-04 | Use Case; Component / Container | Every recommendation includes JSON `explainability`; weighted contributions reproduce its score within the documented tolerance. |
+
+## Implementation Status and Remaining Design Work
+
+Current backend code implements only the root and health endpoints, application configuration, and an ORM base. Authentication, business routes, database sessions, migrations, matching, and transactional workflows remain planned.
+
+The existing ER diagram is preliminary: supervisor quotas, research interests, accepted-membership uniqueness, and allocation constraints still need to be specified before migrations are implemented. Its older SVG export contains details absent from the Mermaid source, so it must be reconciled with that source during the ER update. Matching formulas, weights, and an example explanation response also remain to be specified. These gaps are not closed by adding interaction diagrams.
+
+## Editing and Exporting
+
+Edit the `.mmd` source first and regenerate its same-name `.svg` export. New diagrams use Mermaid 11.16.1. Open the source in a Mermaid-compatible editor, or use Mermaid CLI with `mmdc -i system_context.mmd -o system_context.svg`. Review rendered labels and arrows before committing both files. SVG edits alone are not the source of truth.

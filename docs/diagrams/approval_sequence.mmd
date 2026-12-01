@@ -1,0 +1,46 @@
+sequenceDiagram
+    accTitle: Approving a topic application with a hard supervisor quota
+    accDescr: The supervisor row serializes approvals and quota edits. Membership, topic availability, and quota are checked again inside one transaction before the application, topic, and team are updated.
+
+    actor Supervisor
+    participant UI as Web Client
+    participant API as FastAPI Auth and RBAC
+    participant Workflow as Application Service
+    participant DB as PostgreSQL
+
+    Supervisor->>UI: Approve application
+    UI->>API: Approval request with JWT and application ID
+    alt Missing or invalid JWT
+        API-->>UI: HTTP 401
+    else Authenticated user is not a supervisor
+        API-->>UI: HTTP 403
+    else Authenticated supervisor
+        API->>Workflow: Approve application for current supervisor
+        Workflow->>DB: BEGIN and lock supervisor quota row
+        Workflow->>DB: Lock team, then topic, then application
+        Workflow->>DB: Read ownership, statuses, accepted members, and approved-team count
+        DB-->>Workflow: Current allocation state and supervisor limit
+        alt Topic belongs to another supervisor
+            Workflow->>DB: ROLLBACK
+            Workflow-->>API: Forbidden
+            API-->>UI: HTTP 403
+        else Application is not pending, team is already approved, or topic is unavailable
+            Workflow->>DB: ROLLBACK
+            Workflow-->>API: Allocation conflict
+            API-->>UI: HTTP 409
+        else Team size is invalid or supervisor quota is exhausted
+            Workflow->>DB: ROLLBACK
+            Workflow-->>API: Capacity conflict
+            API-->>UI: HTTP 409
+        else All allocation checks pass
+            Workflow->>DB: Set application APPROVED, topic ALLOCATED, team APPROVED
+            Workflow->>DB: COMMIT
+            Workflow-->>API: Approved allocation
+            API-->>UI: HTTP 200
+        else Database timeout or transaction failure
+            Workflow->>DB: ROLLBACK
+            Workflow-->>API: Temporary failure
+            API-->>UI: HTTP 503, reload state before retrying
+        end
+    end
+    UI-->>Supervisor: Decision or actionable error

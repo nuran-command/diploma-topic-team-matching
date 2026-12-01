@@ -1,0 +1,40 @@
+sequenceDiagram
+    accTitle: Accepting a team invitation
+    accDescr: Authentication precedes a transaction that locks the student, team, and invitation before checking ownership, membership, and capacity. Concurrent conflicts cannot partially create membership.
+
+    actor Student
+    participant UI as Web Client
+    participant API as FastAPI Auth and RBAC
+    participant Team as Team Service
+    participant DB as PostgreSQL
+
+    Student->>UI: Accept invitation
+    UI->>API: Accept request with JWT and invitation ID
+    alt Missing or invalid JWT
+        API-->>UI: HTTP 401
+    else Authenticated user is not a student
+        API-->>UI: HTTP 403
+    else Authenticated student
+        API->>Team: Accept invitation for current user
+        Team->>DB: BEGIN and lock student, then team, then invitation
+        DB-->>Team: Current invitation, roster, team status, and capacity
+        alt Invitation belongs to another student
+            Team->>DB: ROLLBACK
+            Team-->>API: Forbidden
+            API-->>UI: HTTP 403
+        else Invitation is not pending, student has a team, team is locked, or team is full
+            Team->>DB: ROLLBACK
+            Team-->>API: Membership conflict
+            API-->>UI: HTTP 409
+        else Invitation and membership checks pass
+            Team->>DB: Accept invitation and persist membership atomically
+            Team->>DB: COMMIT
+            Team-->>API: Updated team membership
+            API-->>UI: HTTP 200
+        else Database timeout or transaction failure
+            Team->>DB: ROLLBACK
+            Team-->>API: Temporary failure
+            API-->>UI: HTTP 503, reload state before retrying
+        end
+    end
+    UI-->>Student: Updated team or actionable error
