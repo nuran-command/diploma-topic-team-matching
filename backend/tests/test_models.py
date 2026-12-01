@@ -1,37 +1,14 @@
-import os
 from datetime import datetime, timedelta, timezone
 
 import pytest
 import pytest_asyncio
 from sqlalchemy import insert, select, text
-from sqlalchemy.engine import make_url
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
-from sqlalchemy.pool import NullPool
 
 from app.models import Application, Interest, Skill, StudentInterest, StudentProfile, StudentSkill, SupervisorProfile, Team, TeamMember, Topic, TopicInterest, TopicPrerequisite, TopicRole, User
 from app.models.enums import ApplicationStatus, DevelopmentRole, InvitationStatus, UserRole
 
 pytestmark = pytest.mark.asyncio
-
-
-@pytest_asyncio.fixture
-async def session():
-    url = os.getenv("TEST_DATABASE_URL")
-    if not url:
-        pytest.skip("Set TEST_DATABASE_URL to a migrated PostgreSQL test database")
-    parsed = make_url(url)
-    if parsed.drivername != "postgresql+asyncpg" or not (parsed.database or "").endswith("_test"):
-        pytest.fail("TEST_DATABASE_URL must use asyncpg and a database ending in _test")
-    engine = create_async_engine(url, poolclass=NullPool, hide_parameters=True)
-    try:
-        async with engine.connect() as connection:
-            transaction = await connection.begin()
-            async with AsyncSession(bind=connection, join_transaction_mode="create_savepoint", expire_on_commit=False) as value:
-                yield value
-            await transaction.rollback()
-    finally:
-        await engine.dispose()
 
 
 @pytest_asyncio.fixture

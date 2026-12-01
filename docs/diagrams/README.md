@@ -71,7 +71,7 @@ Acceptance checks below are planned verification scenarios, not existing automat
 
 ## Implementation Status and Remaining Design Work
 
-Current backend code includes the root and health endpoints, application configuration, typed entity models, and an initial Alembic migration. Authentication, business routes, request-scoped database sessions, matching, and transactional workflows remain planned.
+Current backend code includes the root and health endpoints, configuration, typed entity models, the initial migration, request-scoped async database sessions, and registration/login/current-user JWT endpoints. RBAC authorization, business routes, matching, and transactional workflows remain planned.
 
 The ER diagram and its SVG export share one source model. The [database design](../database_design.md), entity models, and migration cover supervisor quotas, research interests, role coverage, accepted-membership uniqueness, and allocation constraints. API transactions enforcing aggregate capacity limits remain to be implemented. Matching formulas, weights, and an example explanation response also remain to be specified.
 

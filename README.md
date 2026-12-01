@@ -43,7 +43,7 @@
   - **Out-of-Scope:**
     - Native mobile applications (system is desktop and mobile web responsive).
     - Code execution or plagiarism detection environments for thesis files.
-- **Current Development Status:** Phase 1 – Problem Analysis, Literature Review, Comparative System Study, Requirements Engineering, Initial Technical Architecture Setup, and Runnable Base (Pre-Defense 1).
+- **Current Development Status:** Phase 2 in progress – Database models, initial migration, and JWT registration/login are implemented. RBAC, profiles, topic APIs, matching, and team workflows are subsequent steps.
 
 ---
 
@@ -129,18 +129,20 @@ Visual diagrams:
 ---
 
 ### 7.2 Quick Start with Docker (Recommended)
-Run the entire stack (PostgreSQL database, FastAPI backend, and React frontend) with a single command:
+Prepare the environment for PostgreSQL, FastAPI, and the React client:
 
 ```bash
-# 1. Clone the repository
 git clone https://github.com/nuran-command/diploma-topic-team-matching.git
 cd diploma-topic-team-matching
-
-# 2. Copy environment configuration
 cp .env.example .env
+openssl rand -hex 32
+```
 
-# 3. Build and launch all services
-docker compose up --build
+Set `SECRET_KEY` in `.env` to the generated value, then start the services and apply the schema:
+
+```bash
+docker compose up --build -d
+docker compose exec backend alembic upgrade head
 ```
 
 - **Frontend Client:** [http://localhost:5173](http://localhost:5173)
@@ -159,22 +161,15 @@ docker compose down
 
 #### Backend Setup & Execution
 ```bash
-# Navigate to the backend directory
 cd backend
-
-# Create and activate a virtual environment
 python3 -m venv venv
-source venv/bin/activate       # On Windows: venv\Scripts\activate
-
-# Install dependencies
+source venv/bin/activate
 pip install -r requirements.txt
-
-# Run the FastAPI server in development mode
-uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
+cp .env.example .env
+openssl rand -hex 32
 ```
-- API will be accessible at: `http://localhost:8000`
-- Swagger UI Documentation: `http://localhost:8000/docs`
-- Health check: `http://localhost:8000/health`
+
+Set `SECRET_KEY` in `backend/.env` to the generated value. The API refuses to start without a signing key; known placeholder keys and keys shorter than 32 bytes are rejected.
 
 #### Database Connection & Migrations
 
@@ -187,12 +182,28 @@ docker compose up -d db
 From `backend/`, with the virtual environment activated:
 
 ```bash
-cp .env.example .env
 alembic current
 alembic upgrade head
+uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 ```
 
-`DATABASE_URL` uses `postgresql+asyncpg://`. Local Python commands connect to `localhost:5432`; the backend container connects to `db:5432`. The initial migration creates the 14 tables in the ER model. Authentication and business endpoints are separate implementation steps.
+`DATABASE_URL` uses `postgresql+asyncpg://`. Local Python commands connect to `localhost:5432`; the backend container connects to `db:5432`. The initial migration creates the 14 tables in the ER model.
+
+- API: `http://localhost:8000`
+- Swagger UI: `http://localhost:8000/docs`
+- Health check: `http://localhost:8000/health`
+
+#### Authentication API
+
+| Method and path | Request | Result |
+|---|---|---|
+| `POST /api/v1/auth/register` | JSON `email`, `password`, `full_name` | New student account (201); duplicate email (409); invalid input (422). |
+| `POST /api/v1/auth/login` | JSON `email`, `password` | JWT `access_token` and `token_type: bearer`; invalid credentials (401). |
+| `GET /api/v1/auth/me` | `Authorization: Bearer <access_token>` | Current account; missing, invalid, or expired token (401). |
+
+Registration always creates a `STUDENT`; the payload cannot assign a role. Emails are normalized to lowercase. `UNIVERSITY_EMAIL_DOMAINS` is a JSON list of allowed registration domains, defaulting to `["astanait.edu.kz"]`. These are password-based accounts; university SSO and mailbox-ownership verification are not implemented.
+
+Passwords use salted bcrypt hashes and require at least 8 characters and at most 72 UTF-8 bytes, without truncation. Hashing and verification run outside the API event loop. Passwords and hashes are excluded from responses. JWT validation checks HS256 signature, issuer, audience, access-token type, subject, issuance time, and expiry, then loads the current account from PostgreSQL. Access tokens expire after 60 minutes by default, configurable through `ACCESS_TOKEN_EXPIRE_MINUTES`. Role-based authorization is the next implementation step.
 
 #### Frontend Setup & Execution
 ```bash
@@ -220,14 +231,9 @@ cd backend
 pytest -v
 ```
 
-Expected output:
-```text
-tests/test_main.py::test_root_endpoint PASSED                            [ 50%]
-tests/test_main.py::test_health_check_endpoint PASSED                    [100%]
-============================== 2 passed in 0.12s ==============================
-```
+Smoke tests check the root and health endpoints.
 
-Database constraint tests in `tests/test_models.py` require a separate PostgreSQL database whose name ends in `_test`. Apply the migration to that database first:
+Database and authentication endpoint tests require a separate PostgreSQL database whose name ends in `_test`. Apply the migration to that database first:
 
 ```bash
 docker compose exec db createdb -U postgres diploma_matching_test
@@ -235,7 +241,7 @@ DATABASE_URL=postgresql+asyncpg://postgres:postgres@localhost:5432/diploma_match
 TEST_DATABASE_URL=postgresql+asyncpg://postgres:postgres@localhost:5432/diploma_matching_test pytest -v
 ```
 
-The database tests roll back their inserted records. Without `TEST_DATABASE_URL`, they are skipped and the two existing endpoint tests still run. Authentication, team-capacity transactions, and quota-enforcement API tests will be added with their implementation.
+The database and authentication endpoint tests share a PostgreSQL fixture and roll back their inserted records. Without `TEST_DATABASE_URL`, integration tests are skipped; smoke and configuration checks still run. Tests use a dedicated signing key. Team-capacity transactions and quota-enforcement API tests will be added with their implementation.
 
 #### Frontend Build & Type Validation
 ```bash

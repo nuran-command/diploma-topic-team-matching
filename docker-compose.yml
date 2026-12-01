@@ -27,7 +27,9 @@ services:
     restart: unless-stopped
     environment:
       DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@db:5432/${POSTGRES_DB:-diploma_matching_db}
-      SECRET_KEY: ${SECRET_KEY:-diploma-secret-key-change-in-production}
+      SECRET_KEY: ${SECRET_KEY:-}
+      ACCESS_TOKEN_EXPIRE_MINUTES: ${ACCESS_TOKEN_EXPIRE_MINUTES:-60}
+      UNIVERSITY_EMAIL_DOMAINS: '${UNIVERSITY_EMAIL_DOMAINS:-["astanait.edu.kz"]}'
     ports:
       - "8000:8000"
     depends_on:
