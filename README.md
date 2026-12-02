@@ -43,7 +43,7 @@
   - **Out-of-Scope:**
     - Native mobile applications (system is desktop and mobile web responsive).
     - Code execution or plagiarism detection environments for thesis files.
-- **Current Development Status:** Phase 2 in progress – Database models, migrations, JWT authentication, and RBAC are implemented. Profiles, topic APIs, matching, and team workflows are subsequent steps.
+- **Current Development Status:** Phase 2 in progress – Database models, migrations, JWT authentication, RBAC, student profiles, and skill/interest catalogs are implemented. Topic APIs, matching, and team workflows are subsequent steps.
 
 ---
 
@@ -141,8 +141,10 @@ openssl rand -hex 32
 Set `SECRET_KEY` in `.env` to the generated value, then start the services and apply the schema:
 
 ```bash
-docker compose up --build -d
-docker compose exec backend alembic upgrade head
+docker compose build
+docker compose up -d db
+docker compose run --rm backend alembic upgrade head
+docker compose up -d
 ```
 
 - **Frontend Client:** [http://localhost:5173](http://localhost:5173)
@@ -228,6 +230,37 @@ Only `DEPARTMENT_ADMIN` can use these endpoints. Creating or assigning `SUPERVIS
 
 Bootstrap and role management share a PostgreSQL transaction lock. The acting administrator's role is checked again after the lock is acquired. This prevents concurrent bootstrap duplication or two administrators revoking each other's access based on stale permissions. Subsequent requests use the current database role, so revocation also applies to already issued JWTs.
 
+#### Student Profiles and Skill/Interest Catalogs
+
+| Method and path | Access | Result |
+|---|---|---|
+| `GET /api/v1/skills`, `GET /api/v1/interests` | Any authenticated account | Lists with stable item IDs. |
+| `POST /api/v1/skills`, `POST /api/v1/interests` | `DEPARTMENT_ADMIN` | Create an item (201). |
+| `PUT /api/v1/skills/{item_id}`, `PUT /api/v1/interests/{item_id}` | `DEPARTMENT_ADMIN` | Update its name/category while preserving its ID (200). |
+| `DELETE /api/v1/skills/{item_id}`, `DELETE /api/v1/interests/{item_id}` | `DEPARTMENT_ADMIN` | Delete an unused item (204); referenced items return 409. |
+| `GET /api/v1/profiles/me` | `STUDENT` | Own profile, including student number and optional GPA; 404 until it is filled. |
+| `PUT /api/v1/profiles/me` | `STUDENT` | Create or fully replace own profile (200). |
+| `GET /api/v1/profiles` | Any authenticated account | Public profile page with `items`, `total`, `offset`, and `limit`. |
+| `GET /api/v1/profiles/{user_id}` | Any authenticated account | A student's public profile by account ID; 404 if absent. |
+
+Catalog writes accept `name`; skills also require `category`. Names are trimmed and unique ignoring case. Unknown items return 404, invalid input returns 422, and duplicate names return 409. On startup, the API seeds 22 basic IT skills and 8 research interests, independently for each completely empty catalog. Existing or partially filled catalogs remain unchanged. Concurrent startup is safe. Apply migrations before starting the API.
+
+Example `PUT /api/v1/profiles/me` body, using IDs returned by the catalogs:
+
+```json
+{
+  "student_id": "SE-2402-01",
+  "primary_role": "BACKEND",
+  "bio": "Interested in educational web systems",
+  "skills": [{"skill_id": 1, "proficiency": 4}],
+  "interest_ids": [1]
+}
+```
+
+Development roles are `FRONTEND`, `BACKEND`, `FULLSTACK`, `ML` (Data/ML), and `MOBILE`. Proficiency must be an integer from 1 to 5. Duplicate skills/interests and unknown catalog IDs return 422. A student number already used by another profile returns 409. `PUT` replaces the skill and interest lists atomically; omitted lists become empty. Optional own-profile fields are `gpa` and `preferred_methodologies`. Account ownership comes from the JWT; the body cannot select a different user.
+
+Directory responses include names, roles, bios, skills with proficiency, and interests. They exclude email, student number, GPA, and credentials. The directory supports `primary_role`, `offset` (default 0), and `limit` (default 20, maximum 100); profiles are ordered by account ID. Supervisors and administrators may browse public profiles but cannot use the student-only own-profile routes. Role changes and concurrent profile creation use the same account row lock to preserve role/profile consistency.
+
 #### Frontend Setup & Execution
 ```bash
 # Open a new terminal and navigate to frontend directory
@@ -264,7 +297,7 @@ DATABASE_URL=postgresql+asyncpg://postgres:postgres@localhost:5432/diploma_match
 TEST_DATABASE_URL=postgresql+asyncpg://postgres:postgres@localhost:5432/diploma_matching_test pytest -v
 ```
 
-The database, authentication, and RBAC endpoint tests share a PostgreSQL fixture and roll back their inserted records. Concurrent role-management checks use independent connections in temporary schemas that they remove afterwards. Without `TEST_DATABASE_URL`, integration tests are skipped; smoke and configuration checks still run. Tests use a dedicated signing key. Team-capacity transactions and quota-enforcement API tests will be added with their implementation.
+The database and endpoint tests share PostgreSQL fixtures and roll back their inserted records. Concurrent role, profile, and catalog-seeding checks use independent connections in temporary schemas that they remove afterwards. Without `TEST_DATABASE_URL`, integration tests are skipped; smoke and configuration checks still run. Tests use a dedicated signing key. Team-capacity transactions and quota-enforcement API tests will be added with their implementation.
 
 #### Frontend Build & Type Validation
 ```bash

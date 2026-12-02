@@ -1,38 +1,22 @@
 import asyncio
 from typing import Annotated
-from uuid import uuid4
 
 import pytest
 import pytest_asyncio
 from fastapi import Depends, FastAPI, HTTPException
 from httpx import ASGITransport, AsyncClient
-from sqlalchemy import func, select, text
-from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
-from sqlalchemy.pool import NullPool
+from sqlalchemy import func, select
 
 from app.api.dependencies import DepartmentAdmin, Student, Supervisor, require_roles
 from app.core.database import get_session
-from app.core.security import create_access_token, verify_password
-from app.models import Base, StudentProfile, SupervisorProfile, Topic, User
+from app.core.security import verify_password
+from app.models import StudentProfile, SupervisorProfile, Topic, User
 from app.models.enums import DevelopmentRole, UserRole
 from app.schemas.auth import RegisterRequest
 from app.services.roles import bootstrap_department_admin, change_user_role
+from tests.helpers import authorization
 
 STAFF = {"email": "teacher@astanait.edu.kz", "full_name": "Teacher", "password": "staff-password-123", "role": "SUPERVISOR"}
-
-
-def authorization(user):
-    return {"Authorization": f"Bearer {create_access_token(user.id)}"}
-
-
-@pytest_asyncio.fixture
-async def actors(session):
-    users = {role: User(email=f"{role.value.lower()}@astanait.edu.kz", full_name=role.value, hashed_password="test-hash", role=role) for role in UserRole}
-    session.add_all(users.values())
-    await session.flush()
-    session.add(SupervisorProfile(user_id=users[UserRole.SUPERVISOR].id))
-    await session.flush()
-    return users
 
 
 @pytest_asyncio.fixture
@@ -222,26 +206,6 @@ async def test_bootstrap_does_not_promote_existing_student(session):
         await bootstrap_department_admin(session, data)
     assert error.value.status_code == 409
     assert user.role == UserRole.STUDENT and user.hashed_password == "existing-hash"
-
-
-@pytest_asyncio.fixture
-async def isolated_sessions(database_url):
-    schema = f"rbac_test_{uuid4().hex}"
-    engine = create_async_engine(database_url, poolclass=NullPool, connect_args={"server_settings": {"search_path": schema}}, hide_parameters=True)
-    created = False
-    try:
-        async with engine.begin() as connection:
-            await connection.execute(text(f'CREATE SCHEMA "{schema}"'))
-            await connection.run_sync(Base.metadata.create_all)
-        created = True
-        yield async_sessionmaker(engine, expire_on_commit=False)
-    finally:
-        try:
-            if created:
-                async with engine.begin() as connection:
-                    await connection.execute(text(f'DROP SCHEMA "{schema}" CASCADE'))
-        finally:
-            await engine.dispose()
 
 
 @pytest.mark.asyncio
