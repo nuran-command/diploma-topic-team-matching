@@ -57,6 +57,7 @@ async def test_registration_normalizes_email_and_rejects_duplicate(client, sessi
     {"full_name": " "},
     {"full_name": "Student\x00Name"},
     {"role": "ADMIN"},
+    {"role": "DEPARTMENT_ADMIN"},
     {"role": "SUPERVISOR"},
 ])
 async def test_registration_rejects_invalid_or_privileged_payload(client, session, changes):
@@ -161,7 +162,7 @@ async def test_deleted_account_invalidates_existing_token(client, session, accou
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("role", [UserRole.SUPERVISOR, UserRole.ADMIN])
+@pytest.mark.parametrize("role", [UserRole.SUPERVISOR, UserRole.DEPARTMENT_ADMIN])
 async def test_authentication_uses_current_database_account(client, session, account, role):
     response = await client.post("/api/v1/auth/login", json={"email": REGISTRATION["email"], "password": REGISTRATION["password"]})
     token = response.json()["access_token"]

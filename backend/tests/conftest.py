@@ -11,15 +11,20 @@ os.environ["SECRET_KEY"] = "jwt-auth-test-key-" * 4
 os.environ["UNIVERSITY_EMAIL_DOMAINS"] = '["astanait.edu.kz"]'
 
 
-@pytest_asyncio.fixture
-async def session():
+@pytest.fixture
+def database_url():
     url = os.getenv("TEST_DATABASE_URL")
     if not url:
         pytest.skip("Set TEST_DATABASE_URL to a migrated PostgreSQL test database")
     parsed = make_url(url)
     if parsed.drivername != "postgresql+asyncpg" or not (parsed.database or "").endswith("_test"):
         pytest.fail("TEST_DATABASE_URL must use asyncpg and a database ending in _test")
-    engine = create_async_engine(url, poolclass=NullPool, hide_parameters=True)
+    return url
+
+
+@pytest_asyncio.fixture
+async def session(database_url):
+    engine = create_async_engine(database_url, poolclass=NullPool, hide_parameters=True)
     try:
         async with engine.connect() as connection:
             transaction = await connection.begin()

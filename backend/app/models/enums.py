@@ -6,7 +6,7 @@ from sqlalchemy import Enum
 class UserRole(StrEnum):
     STUDENT = "STUDENT"
     SUPERVISOR = "SUPERVISOR"
-    ADMIN = "ADMIN"
+    DEPARTMENT_ADMIN = "DEPARTMENT_ADMIN"
 
 
 class DevelopmentRole(StrEnum):

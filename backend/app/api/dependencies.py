@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.database import get_session
 from app.core.security import decode_access_token
 from app.models import User
+from app.models.enums import UserRole
 
 Session = Annotated[AsyncSession, Depends(get_session)]
 bearer = HTTPBearer(auto_error=False)
@@ -35,3 +36,20 @@ async def get_current_user(
 
 
 CurrentUser = Annotated[User, Depends(get_current_user)]
+
+
+def require_roles(*roles: UserRole):
+    if not roles:
+        raise ValueError("At least one allowed role is required")
+
+    async def authorize(user: CurrentUser) -> User:
+        if user.role not in roles:
+            raise HTTPException(status_code=403, detail="Insufficient permissions")
+        return user
+
+    return authorize
+
+
+Student = Annotated[User, Depends(require_roles(UserRole.STUDENT))]
+Supervisor = Annotated[User, Depends(require_roles(UserRole.SUPERVISOR))]
+DepartmentAdmin = Annotated[User, Depends(require_roles(UserRole.DEPARTMENT_ADMIN))]

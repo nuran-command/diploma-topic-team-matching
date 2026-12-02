@@ -43,7 +43,7 @@
   - **Out-of-Scope:**
     - Native mobile applications (system is desktop and mobile web responsive).
     - Code execution or plagiarism detection environments for thesis files.
-- **Current Development Status:** Phase 2 in progress – Database models, initial migration, and JWT registration/login are implemented. RBAC, profiles, topic APIs, matching, and team workflows are subsequent steps.
+- **Current Development Status:** Phase 2 in progress – Database models, migrations, JWT authentication, and RBAC are implemented. Profiles, topic APIs, matching, and team workflows are subsequent steps.
 
 ---
 
@@ -203,7 +203,30 @@ uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 
 Registration always creates a `STUDENT`; the payload cannot assign a role. Emails are normalized to lowercase. `UNIVERSITY_EMAIL_DOMAINS` is a JSON list of allowed registration domains, defaulting to `["astanait.edu.kz"]`. These are password-based accounts; university SSO and mailbox-ownership verification are not implemented.
 
-Passwords use salted bcrypt hashes and require at least 8 characters and at most 72 UTF-8 bytes, without truncation. Hashing and verification run outside the API event loop. Passwords and hashes are excluded from responses. JWT validation checks HS256 signature, issuer, audience, access-token type, subject, issuance time, and expiry, then loads the current account from PostgreSQL. Access tokens expire after 60 minutes by default, configurable through `ACCESS_TOKEN_EXPIRE_MINUTES`. Role-based authorization is the next implementation step.
+Passwords use salted bcrypt hashes and require at least 8 characters and at most 72 UTF-8 bytes, without truncation. Hashing and verification run outside the API event loop. Passwords and hashes are excluded from responses. JWT validation checks HS256 signature, issuer, audience, access-token type, subject, issuance time, and expiry, then loads the current account from PostgreSQL. Access tokens expire after 60 minutes by default, configurable through `ACCESS_TOKEN_EXPIRE_MINUTES`.
+
+#### Roles and Administrator Setup
+
+The three roles are `STUDENT`, `SUPERVISOR`, and `DEPARTMENT_ADMIN`. Run `alembic upgrade head` before using the updated API; revision `0002` renames existing `ADMIN` accounts without resetting their passwords. `Student`, `Supervisor`, and `DepartmentAdmin` dependencies enforce exact roles. `require_roles(...)` supports an explicit list of allowed roles; administrators do not automatically bypass another role's guard. Missing or invalid credentials return 401, and a valid account with a disallowed role receives 403.
+
+Create the first department administrator from `backend/`, or through `docker compose exec backend`:
+
+```bash
+python -m app.bootstrap_admin --email admin@astanait.edu.kz --name "Department Administrator"
+```
+
+The script prompts for a password and confirmation without placing them in command arguments. It refuses to run if any department administrator already exists or if the email belongs to an existing account. It does not promote an existing student or reset an existing password. It is an explicit local command, not a public endpoint or an automatic startup action.
+
+After login, use the administrator's Bearer token:
+
+| Method and path | Request | Result |
+|---|---|---|
+| `POST /api/v1/admin/users` | JSON `email`, `password`, `full_name`, `role` (`SUPERVISOR` or `DEPARTMENT_ADMIN`) | Staff account (201); duplicate email (409). |
+| `PATCH /api/v1/admin/users/{user_id}/role` | JSON `role` using one of the three role values | Updated account (200); missing account (404); unsafe transition (409). |
+
+Only `DEPARTMENT_ADMIN` can use these endpoints. Creating or assigning `SUPERVISOR` creates its quota record with zero capacity. Role assignment does not create student profiles or change topics: promotion of an account with an existing student profile is rejected, and a supervisor owning topics cannot be demoted. Unused supervisor quota records are removed when that user leaves the supervisor role. Administrators cannot change their own role, except for a no-op assignment, and the last administrator cannot be demoted.
+
+Bootstrap and role management share a PostgreSQL transaction lock. The acting administrator's role is checked again after the lock is acquired. This prevents concurrent bootstrap duplication or two administrators revoking each other's access based on stale permissions. Subsequent requests use the current database role, so revocation also applies to already issued JWTs.
 
 #### Frontend Setup & Execution
 ```bash
@@ -241,7 +264,7 @@ DATABASE_URL=postgresql+asyncpg://postgres:postgres@localhost:5432/diploma_match
 TEST_DATABASE_URL=postgresql+asyncpg://postgres:postgres@localhost:5432/diploma_matching_test pytest -v
 ```
 
-The database and authentication endpoint tests share a PostgreSQL fixture and roll back their inserted records. Without `TEST_DATABASE_URL`, integration tests are skipped; smoke and configuration checks still run. Tests use a dedicated signing key. Team-capacity transactions and quota-enforcement API tests will be added with their implementation.
+The database, authentication, and RBAC endpoint tests share a PostgreSQL fixture and roll back their inserted records. Concurrent role-management checks use independent connections in temporary schemas that they remove afterwards. Without `TEST_DATABASE_URL`, integration tests are skipped; smoke and configuration checks still run. Tests use a dedicated signing key. Team-capacity transactions and quota-enforcement API tests will be added with their implementation.
 
 #### Frontend Build & Type Validation
 ```bash

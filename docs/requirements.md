@@ -21,7 +21,7 @@ The identifiers below follow the README and project report. These requirements d
 
 ### FR-01: Authentication & RBAC
 - System shall provide JWT-based user authentication supporting student and staff university emails.
-- Role-Based Access Control (RBAC) shall restrict route access according to assigned role (`STUDENT`, `SUPERVISOR`, `ADMIN`).
+- Role-Based Access Control (RBAC) shall restrict route access according to assigned role (`STUDENT`, `SUPERVISOR`, `DEPARTMENT_ADMIN`).
 - Passwords shall be stored using salted bcrypt hashes.
 - **Acceptance:** Valid credentials issue a JWT; invalid credentials are rejected. Missing or invalid tokens return HTTP 401 on protected routes, and authenticated users without permission receive HTTP 403.
 
