@@ -43,7 +43,7 @@
   - **Out-of-Scope:**
     - Native mobile applications (system is desktop and mobile web responsive).
     - Code execution or plagiarism detection environments for thesis files.
-- **Current Development Status:** Phase 2 in progress – Database models, migrations, JWT authentication, RBAC, student profiles, and skill/interest catalogs are implemented. Topic APIs, matching, and team workflows are subsequent steps.
+- **Current Development Status:** Database models, migrations, JWT/RBAC, student profiles, skill/interest catalogs, topic APIs, supervisor quotas, and allocation statistics are implemented. Matching and team/application workflows are subsequent steps.
 
 ---
 
@@ -261,6 +261,42 @@ Development roles are `FRONTEND`, `BACKEND`, `FULLSTACK`, `ML` (Data/ML), and `M
 
 Directory responses include names, roles, bios, skills with proficiency, and interests. They exclude email, student number, GPA, and credentials. The directory supports `primary_role`, `offset` (default 0), and `limit` (default 20, maximum 100); profiles are ordered by account ID. Supervisors and administrators may browse public profiles but cannot use the student-only own-profile routes. Role changes and concurrent profile creation use the same account row lock to preserve role/profile consistency.
 
+#### Diploma Topics and Supervisor Quotas
+
+| Method and path | Access | Result |
+|---|---|---|
+| `GET /api/v1/topics` | Any authenticated account | Filtered, paginated topic catalog. |
+| `GET /api/v1/topics/{topic_id}` | Any authenticated account | Topic details and current supervisor capacity. |
+| `POST /api/v1/topics` | `SUPERVISOR` | Create own topic (201). |
+| `PUT /api/v1/topics/{topic_id}` | Owning `SUPERVISOR` | Fully replace an available topic (200). |
+| `POST /api/v1/topics/{topic_id}/archive` | Owning `SUPERVISOR` | Archive a topic while preserving its history (200). |
+| `GET /api/v1/admin/supervisors` | `DEPARTMENT_ADMIN` | Supervisor limits, approved-team counts, remaining capacity, pending applications, and topic counts. |
+| `GET /api/v1/admin/supervisors/{supervisor_id}/quota` | `DEPARTMENT_ADMIN` | One supervisor's quota and workload. |
+| `PUT /api/v1/admin/supervisors/{supervisor_id}/quota` | `DEPARTMENT_ADMIN` | Set JSON `max_teams` to a nonnegative integer. |
+| `GET /api/v1/admin/allocations/statistics` | `DEPARTMENT_ADMIN` | Cohort, topic, team, application, and capacity totals. |
+
+Example topic body using IDs from the catalogs:
+
+```json
+{
+  "title": "Intelligent diploma platform",
+  "description": "A system for topic selection and team formation",
+  "expected_deliverables": "Web application, API and evaluation",
+  "max_team_size": 3,
+  "prerequisites": [{"skill_id": 1, "min_proficiency": 3}],
+  "required_roles": ["BACKEND", "FRONTEND"],
+  "interest_ids": [1]
+}
+```
+
+Prerequisite levels are integers from 1 to 5, team capacity is at least 2, and required roles use the existing development-role enum. Duplicate prerequisites, roles, or interests and unknown catalog IDs return 422. `PUT` replaces all associations atomically; omitted lists become empty. The supervisor ID comes from the authenticated account. Payloads cannot change ownership or set allocation status. Students and administrators cannot write topics; a different supervisor receives 403. Archived topics cannot be edited, and allocated topics cannot be edited or archived (409). Repeated archiving is idempotent.
+
+Catalog filters are `q` (literal keyword search in title/description), `supervisor_id`, `status` (default `AVAILABLE`), `skill_ids`, `required_roles`, and `interest_ids`. Repeat list parameters to require every supplied skill, role, or interest; filters combine with AND. Pagination uses `offset` and `limit` (default 20, maximum 100), ordered by topic ID. Archived and allocated topics remain readable by explicit status filter or detail URL.
+
+Each topic's `supervisor` object includes `supervisor_id`, `full_name`, `max_teams`, `approved_teams`, and `remaining_teams`. Only `APPROVED` applications consume capacity. Topic creation and pending/rejected applications leave the used count unchanged. A supervisor may propose topics while their quota is zero. Quota updates lock the supervisor quota row and re-count approved applications after acquiring the lock; reducing the limit below that count returns 409. Allocation approval endpoints will be implemented with the team workflow and must use the same quota lock.
+
+Statistics are calculated in one database statement. `total_students` includes student accounts without profiles. `students_in_teams` counts accepted memberships; pending invitations do not count. `allocated_students` counts distinct accepted members of teams with approved applications. `unallocated_students` includes everyone without a final approved allocation. Topic counts use their stored statuses. Supervisor capacity totals sum each supervisor's remaining slots; zero-quota supervisors have no capacity and are counted as at capacity. Historical rejected applications do not inflate approved-team or topic counts.
+
 #### Frontend Setup & Execution
 ```bash
 # Open a new terminal and navigate to frontend directory
@@ -297,7 +333,7 @@ DATABASE_URL=postgresql+asyncpg://postgres:postgres@localhost:5432/diploma_match
 TEST_DATABASE_URL=postgresql+asyncpg://postgres:postgres@localhost:5432/diploma_matching_test pytest -v
 ```
 
-The database and endpoint tests share PostgreSQL fixtures and roll back their inserted records. Concurrent role, profile, and catalog-seeding checks use independent connections in temporary schemas that they remove afterwards. Without `TEST_DATABASE_URL`, integration tests are skipped; smoke and configuration checks still run. Tests use a dedicated signing key. Team-capacity transactions and quota-enforcement API tests will be added with their implementation.
+The database and endpoint tests share PostgreSQL fixtures and roll back their inserted records. Concurrent checks use independent connections in temporary schemas that they remove afterwards. Topic tests cover ownership, filters, associations, and statuses; quota/statistics tests use database fixtures representing approved, pending, and rejected applications. A concurrent fixture write verifies that quota reduction reads the committed approved count after waiting for the quota lock. Without `TEST_DATABASE_URL`, integration tests are skipped; smoke and configuration checks still run. Tests use a dedicated signing key. Team-capacity and application-approval endpoint tests will be added with those workflows.
 
 #### Frontend Build & Type Validation
 ```bash

@@ -63,7 +63,7 @@ async def delete_catalog_item(session: AsyncSession, model, actor_id: int, item_
         raise
 
 
-async def validate_profile_catalogs(session: AsyncSession, skill_ids: list[int], interest_ids: list[int]):
+async def validate_catalog_ids(session: AsyncSession, skill_ids: list[int], interest_ids: list[int]):
     for model, requested, label in ((Skill, skill_ids, "skill"), (Interest, interest_ids, "interest")):
         if not requested:
             continue

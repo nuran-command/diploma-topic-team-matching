@@ -9,7 +9,7 @@ from app.models import Interest, Skill, StudentInterest, StudentProfile, Student
 from app.models.enums import DevelopmentRole, UserRole
 from app.schemas.catalogs import InterestOut
 from app.schemas.profiles import ProfileOut, ProfilePage, ProfilePublic, ProfileSkillOut, ProfileWrite
-from app.services.catalogs import validate_profile_catalogs
+from app.services.catalogs import validate_catalog_ids
 
 
 def profile_query():
@@ -81,7 +81,7 @@ async def save_profile(session: AsyncSession, user_id: int, data: ProfileWrite) 
     user = await session.scalar(select(User).where(User.id == user_id).with_for_update().execution_options(populate_existing=True))
     if user is None or user.role != UserRole.STUDENT:
         raise HTTPException(status_code=403, detail="Only students can update their own profile")
-    await validate_profile_catalogs(session, [item.skill_id for item in data.skills], data.interest_ids)
+    await validate_catalog_ids(session, [item.skill_id for item in data.skills], data.interest_ids)
     profile = await session.scalar(select(StudentProfile).where(StudentProfile.user_id == user_id))
     values = data.model_dump(exclude={"skills", "interest_ids"})
     if profile is None:

@@ -7,6 +7,8 @@ from app.api.auth import router as auth_router
 from app.api.admin import router as admin_router
 from app.api.catalogs import router as catalogs_router
 from app.api.profiles import router as profiles_router
+from app.api.topics import router as topics_router
+from app.api.quotas import router as quotas_router
 from app.core.config import settings
 from app.core.database import engine, session_factory
 from app.core.security import signing_key
@@ -43,6 +45,8 @@ app.include_router(auth_router, prefix=settings.API_V1_STR)
 app.include_router(admin_router, prefix=settings.API_V1_STR)
 app.include_router(catalogs_router, prefix=settings.API_V1_STR)
 app.include_router(profiles_router, prefix=settings.API_V1_STR)
+app.include_router(topics_router, prefix=settings.API_V1_STR)
+app.include_router(quotas_router, prefix=settings.API_V1_STR)
 
 
 @app.get("/")
