@@ -47,7 +47,7 @@ This document records the foundational architectural decisions made for the **In
   1. **Stage 1 (Topic-to-Student Vector Cosine Similarity):** Vectorize student skill proficiencies against topic prerequisite requirement vectors.
   2. **Stage 2 (Complementary Role & Capacity Optimization):** Weighted scoring penalizing skill redundancy in forming teams and enforcing strict capacity caps (2–3 members per group).
 - **Rationale:** Highly interpretable ("white-box" scoring) compared to black-box deep learning models, allowing students and supervisors to inspect why a match was recommended.
-- **Consequences:** Matching scores must include itemized breakdowns for UI explainability.
+- **Consequences:** Matching scores must include itemized breakdowns for UI explainability. The implemented ranking formulas, eligibility checks, role expansion, and initial weights are defined in [matching specification v1](matching-spec.md). Ranking supports configured team capacity; team formation and transactional allocation remain separate workflows.
 
 ---
 

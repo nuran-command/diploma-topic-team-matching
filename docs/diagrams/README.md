@@ -71,7 +71,7 @@ Acceptance checks below are planned verification scenarios, not existing automat
 
 ## Implementation Status and Remaining Design Work
 
-Current backend code includes authentication/RBAC, administrator setup, student profiles, skill/interest catalogs, supervisor-owned topic APIs, quota management, and allocation statistics. Matching, team assembly, and application submission/approval workflows remain planned.
+Current backend code includes authentication/RBAC, administrator setup, student profiles, skill/interest catalogs, supervisor-owned topic APIs, quota management, allocation statistics, and explainable topic/teammate recommendations. The [matching specification](../matching-spec.md) defines the implemented formulas and benchmarks. Team assembly and application submission/approval workflows remain planned.
 
 The ER diagram and its SVG export share one source model. The [database design](../database_design.md), entity models, and migration cover supervisor quotas, research interests, role coverage, accepted-membership uniqueness, and allocation constraints. API transactions enforcing aggregate capacity limits remain to be implemented. Matching formulas, weights, and an example explanation response also remain to be specified.
 

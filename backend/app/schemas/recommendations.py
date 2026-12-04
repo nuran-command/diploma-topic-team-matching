@@ -1,0 +1,54 @@
+from pydantic import BaseModel, Field
+
+from app.models.enums import DevelopmentRole
+from app.schemas.profiles import ProfilePublic
+from app.schemas.topics import TopicOut
+
+
+class Criteria(BaseModel):
+    skill_score: float = Field(ge=0, le=100)
+    role_balance_score: float = Field(ge=0, le=100)
+    interest_score: float = Field(ge=0, le=100)
+
+
+class Explainability(BaseModel):
+    version: str = "v1"
+    score: float = Field(ge=0, le=100)
+    skill_score: float = Field(ge=0, le=100)
+    role_balance_score: float = Field(ge=0, le=100)
+    interest_score: float = Field(ge=0, le=100)
+    weights: Criteria
+    contributions: Criteria
+    matched_skills: list[str]
+    matched_interests: list[str]
+    newly_covered_roles: list[DevelopmentRole] = Field(default_factory=list)
+    prerequisite_gaps: list[str] = Field(default_factory=list)
+    reasons: list[str]
+    warnings: list[str]
+
+
+class TopicRecommendation(BaseModel):
+    topic: TopicOut
+    score: float
+    explainability: Explainability
+
+
+class TeammateRecommendation(BaseModel):
+    profile: ProfilePublic
+    score: float
+    explainability: Explainability
+
+
+class TopicRecommendations(BaseModel):
+    items: list[TopicRecommendation]
+    total: int
+    offset: int
+    limit: int
+
+
+class TeammateRecommendations(BaseModel):
+    items: list[TeammateRecommendation]
+    team_id: int | None
+    total: int
+    offset: int
+    limit: int

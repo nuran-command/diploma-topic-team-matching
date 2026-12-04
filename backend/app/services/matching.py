@@ -1,0 +1,122 @@
+from math import sqrt
+
+from app.models.enums import DevelopmentRole
+from app.schemas.profiles import ProfilePublic
+from app.schemas.recommendations import Criteria, Explainability, TeammateRecommendation, TopicRecommendation
+from app.schemas.topics import TopicOut
+
+TOPIC_WEIGHTS = Criteria(skill_score=0.60, role_balance_score=0.15, interest_score=0.25)
+TEAMMATE_WEIGHTS = Criteria(skill_score=0.40, role_balance_score=0.40, interest_score=0.20)
+
+
+def capabilities(roles) -> set[DevelopmentRole]:
+    result = set(roles)
+    if DevelopmentRole.FULLSTACK in result:
+        result.remove(DevelopmentRole.FULLSTACK)
+        result.update((DevelopmentRole.FRONTEND, DevelopmentRole.BACKEND))
+    return result
+
+
+def cosine(left: dict[int, int], right: dict[int, int]) -> float:
+    denominator = sqrt(sum(value * value for value in left.values()) * sum(value * value for value in right.values()))
+    return min(1.0, sum(value * right.get(key, 0) for key, value in left.items()) / denominator) if denominator else 0.0
+
+
+def jaccard(left: set[int], right: set[int]) -> float:
+    return len(left & right) / len(left | right) if left or right else 0.0
+
+
+def explanation(skill, role, interest, weights, matched_skills, matched_interests, reasons, warnings, **details) -> Explainability:
+    values = dict(skill_score=100 * skill, role_balance_score=100 * role, interest_score=100 * interest)
+    contributions = Criteria(**{key: round(value * getattr(weights, key), 4) for key, value in values.items()})
+    return Explainability(
+        score=round(sum(contributions.model_dump().values()), 4),
+        **{key: round(value, 4) for key, value in values.items()},
+        weights=weights, contributions=contributions,
+        matched_skills=sorted(matched_skills), matched_interests=sorted(matched_interests),
+        reasons=reasons, warnings=warnings, **details,
+    )
+
+
+def topic_recommendation(profile: ProfilePublic, topic: TopicOut) -> TopicRecommendation:
+    skills = {item.skill_id: item.proficiency for item in profile.skills}
+    required = {item.skill_id: item.min_proficiency for item in topic.prerequisites}
+    coverage = sum(min(skills.get(key, 0) / value, 1) for key, value in required.items()) / len(required) if required else 0.0
+    wanted_roles = capabilities(topic.required_roles)
+    own_roles = capabilities([profile.primary_role])
+    own_interests = {item.id for item in profile.interests}
+    interests = {item.id for item in topic.interests}
+    matched_interests = [item.name for item in topic.interests if item.id in own_interests]
+    gaps = [item.name for item in topic.prerequisites if skills.get(item.skill_id, 0) < item.min_proficiency]
+    warnings = []
+    if not skills:
+        warnings.append("Your profile has no skills; skill score is zero")
+    if not required:
+        warnings.append("Topic has no prerequisites; skill score is zero")
+    if not own_interests or not interests:
+        warnings.append("Research interests are incomplete; interest score is zero")
+    if not wanted_roles:
+        warnings.append("Topic has no required roles; role score is zero")
+    reasons = [f"Supervisor has {topic.supervisor.remaining_teams} remaining team places"]
+    if gaps:
+        reasons.append("Prerequisite levels not yet met: " + ", ".join(sorted(gaps)))
+    if matched_interests:
+        reasons.append("Shared interests: " + ", ".join(sorted(matched_interests)))
+    if own_roles & wanted_roles:
+        reasons.append("Covers required roles: " + ", ".join(sorted(own_roles & wanted_roles)))
+    result = explanation(
+        cosine(skills, required) * coverage,
+        len(own_roles & wanted_roles) / len(wanted_roles) if wanted_roles else 0.0,
+        jaccard(own_interests, interests), TOPIC_WEIGHTS,
+        [item.name for item in topic.prerequisites if item.skill_id in skills], matched_interests,
+        reasons, warnings, prerequisite_gaps=sorted(gaps),
+    )
+    return TopicRecommendation(topic=topic, score=result.score, explainability=result)
+
+
+def teammate_recommendation(context: list[ProfilePublic], roles, candidate: ProfilePublic) -> TeammateRecommendation:
+    skills = {}
+    interests = set()
+    for profile in context:
+        for item in profile.skills:
+            skills[item.skill_id] = max(skills.get(item.skill_id, 0), item.proficiency)
+        interests.update(item.id for item in profile.interests)
+    candidate_skills = {item.skill_id: item.proficiency for item in candidate.skills}
+    total = sum(candidate_skills.values())
+    skill_score = sum(max(value - skills.get(key, 0), 0) for key, value in candidate_skills.items()) / total if total else 0.0
+    covered = capabilities(roles)
+    offered = capabilities([candidate.primary_role])
+    new_roles = offered - covered
+    role_score = max(0, (len(new_roles) - 0.25 * len(offered & covered)) / len(offered))
+    candidate_interests = {item.id for item in candidate.interests}
+    shared_interests = [item.name for item in candidate.interests if item.id in interests]
+    reasons = []
+    if new_roles:
+        reasons.append("Covers missing roles: " + ", ".join(sorted(new_roles)))
+    if offered & covered:
+        reasons.append("Duplicates covered roles: " + ", ".join(sorted(offered & covered)))
+    if skill_score:
+        reasons.append("Adds new skills or higher proficiency levels")
+    if shared_interests:
+        reasons.append("Shared interests: " + ", ".join(sorted(shared_interests)))
+    warnings = []
+    if not skills:
+        warnings.append("Context has no skills; complementarity is based on incomplete data")
+    if not candidate_skills:
+        warnings.append("Candidate has no skills; skill score is zero")
+    if not interests or not candidate_interests:
+        warnings.append("Research interests are incomplete; interest score is zero")
+    result = explanation(
+        skill_score, role_score, jaccard(interests, candidate_interests), TEAMMATE_WEIGHTS,
+        [item.name for item in candidate.skills if item.skill_id in skills], shared_interests,
+        reasons, warnings, newly_covered_roles=sorted(new_roles),
+    )
+    return TeammateRecommendation(profile=candidate, score=result.score, explainability=result)
+
+
+def rank_topics(profile, topics):
+    return sorted((topic_recommendation(profile, topic) for topic in topics), key=lambda item: (-item.score, item.topic.id))
+
+
+def rank_teammates(context, roles, candidates):
+    return sorted((teammate_recommendation(context, roles, candidate) for candidate in candidates), key=lambda item: (-item.score, item.profile.user_id))

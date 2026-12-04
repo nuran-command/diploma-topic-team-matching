@@ -1,0 +1,51 @@
+# Matching specification v1
+
+FR-04, FR-05, NFR-02 and NFR-04 use deterministic, transparent weighted ranking. These initial engineering weights are fixed policy parameters, not learned probabilities or a claim of experimentally optimal allocation. GPA, biography and methodology text do not affect scores. Recommendations never create teams, submit applications or reserve capacity.
+
+## Topic ranking
+
+Only AVAILABLE topics owned by a current SUPERVISOR with remaining quota greater than zero are candidates. Remaining quota is `max_teams - approved applications`, bounded below by zero; pending applications do not consume it. Capacity is a hard eligibility criterion, not a popularity bonus. It is a read-time snapshot; the future approval transaction must recheck it under a quota lock.
+
+Let x contain student proficiency and y contain topic minimum proficiency on the union of skill IDs (missing values are zero). Dividing levels by five is optional because it cancels in cosine. Define:
+
+- `cosine = dot(x,y) / (norm(x) * norm(y))`, or zero for either zero vector.
+- `coverage = mean(min(x[k]/y[k], 1))` over prerequisites, or zero if none exist.
+- `skill = cosine * coverage`. Coverage prevents a level-1 profile receiving full skill credit for a level-5 prerequisite on the same axis. Prerequisites remain recommendation criteria, not an application eligibility decision; gaps are explicitly returned.
+- `interest = |student interests ∩ topic interests| / |student interests ∪ topic interests|`, or zero for an empty union.
+- `role = |student capabilities ∩ required capabilities| / |required capabilities|`, or zero if no roles are declared.
+- `score = 100 * (0.60 * skill + 0.25 * interest + 0.15 * role)`.
+
+FULLSTACK expands to FRONTEND and BACKEND on both sides; ML denotes Data/ML. MOBILE and ML each cover their own capability. One student's role need not cover every project role. Common skills are listed separately from prerequisite gaps (including insufficient proficiency).
+
+## Teammate ranking
+
+Without a team, context is the requesting student. If the student is an accepted member or leader of a team, use that team's accepted roster plus its leader, counting each profile once. Only FORMING teams with a free place receive recommendations (otherwise 409). Team roles use accepted `role_in_team`; a leader without an accepted roster entry uses their profile role. Invitations do not count as membership. Conflicting existing team contexts return 409.
+
+Candidates must be current students with profiles, excluding the caller, any accepted team member and any team leader. Pending invitations do not reserve students. Context skill levels are the maximum per skill; context interests and capabilities are unions.
+
+- `skill = sum(max(candidate[k] - context[k], 0)) / sum(candidate[k])`, or zero for a candidate without skills. This rewards new skills and stronger levels while discounting redundancy.
+- Let C be candidate capabilities, B context capabilities, `new = |C - B| / |C|`, `duplicate = |C ∩ B| / |C|`.
+- `role = max(0, new - 0.25 * duplicate)`. A missing Frontend or ML role scores above a duplicate Backend role when other criteria are equal. A Fullstack candidate partly duplicating Backend receives 0.375, while a wholly new role receives 1.
+- `interest` uses Jaccard similarity against the context interest union.
+- `score = 100 * (0.40 * skill + 0.40 * role + 0.20 * interest)`.
+
+This is local candidate ranking, not a global assignment optimizer. It does not prescribe an unrelated ML/Mobile role to every team or impose team formation decisions.
+
+## API and explanation contract
+
+Student-only `GET /api/v1/recommendations/topics` and `/teammates` accept `offset >= 0` and `limit` from 1 to 100 (default 20). A missing own profile returns 404; missing authentication returns 401 and other roles receive 403. No email, student number or GPA is exposed. Topic recommendations use the individual profile; teammate responses identify the automatically selected context team.
+
+Each item contains `score` and `explainability` with version, criterion scores in percent, weights, weighted point contributions, matched skills/interests, newly covered roles, prerequisite gaps, reasons and warnings. Contributions are rounded to four decimals; total is their sum rounded to four decimals (tolerance 0.0001 points). Ranking uses this returned score descending, then topic ID or candidate user ID ascending, making ties reproducible. Empty criteria score zero without weight redistribution, and warnings explain incomplete data. An empty page returns a valid empty list and total zero.
+
+Database reads are batched, without per-candidate queries. CPU ranking runs outside the ASGI event loop. Tests check hand-computed scores, level sensitivity, role balance, eligibility, privacy, stable ties, pagination, empty data, and repeated timings for 500 candidates. Benchmark boundaries and measured environment/results are recorded after verification; this is a local performance check, not a production SLA.
+
+## Local verification, 2026-12-04
+
+Environment: Apple M1, 8 GiB RAM, macOS 15.0.1 arm64, Python 3.11.5, FastAPI 0.165.0, SQLAlchemy 2.0.58, asyncpg 0.32.0, PostgreSQL 16.16 in a separate Docker container. Existing migrations were applied to an isolated `_test` database; `alembic check` reported no schema changes. Full backend suite: 311 passed.
+
+| Check | Dataset and timed boundary | Three runs (seconds) |
+|---|---|---|
+| Pure engine | One context profile and 500 candidates, 22 skills and 8 interests each, varying proficiency; scoring, explanations and sorting all candidates | 0.0197, 0.0215, 0.0207 |
+| Teammate API | One context and 500 candidates, 2 skills and 2 interests each; in-process ASGI request including authentication, 7 SQL reads, worker-thread ranking of all 500 and serialization of the top 100 | 0.0687, 0.0819, 0.1694 |
+
+Fixture insertion, migration, startup and external network latency are outside the timers. Each check repeats three times and asserts the maximum is below 3.0 seconds. The small catalog API case tests query batching; the richer pure-engine case tests computation. These measurements do not establish latency under concurrent production load or the separate CRUD latency target. Reproduce from `backend/` with the documented test database using `pytest tests/test_matching.py tests/test_recommendations.py -q -s`.

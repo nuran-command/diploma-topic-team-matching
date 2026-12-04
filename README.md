@@ -173,6 +173,14 @@ openssl rand -hex 32
 
 Set `SECRET_KEY` in `backend/.env` to the generated value. The API refuses to start without a signing key; known placeholder keys and keys shorter than 32 bytes are rejected.
 
+#### Matching API
+
+Students with a profile can call `GET /api/v1/recommendations/topics` and `GET /api/v1/recommendations/teammates` using a Bearer token. Both return ranked `items`, `total`, `offset`, and `limit` (default 20, maximum 100). Teammate results also identify the automatically detected context `team_id`, or null for a solo student.
+
+Each result includes a 0–100 `score` and structured `explainability`: criterion scores, weights, contributions, matched skills/interests, role coverage, prerequisite gaps, reasons, and incomplete-profile warnings. Topic candidates exclude unavailable topics and supervisors with exhausted quotas. Teammates exclude accepted team members and team leaders; incomplete FORMING teams use their roster's skills and roles. These read-only recommendations do not reserve places. Team/application workflows remain the next step.
+
+See [matching specification](docs/matching-spec.md) for formulas, role semantics, rounding, eligibility, and measured performance. Other account roles receive 403, missing authentication returns 401, a missing student profile returns 404, and a full/closed team receives 409 for teammate matching.
+
 #### Database Connection & Migrations
 
 The backend uses async SQLAlchemy with `asyncpg`. From the repository root, start PostgreSQL:
@@ -333,7 +341,7 @@ DATABASE_URL=postgresql+asyncpg://postgres:postgres@localhost:5432/diploma_match
 TEST_DATABASE_URL=postgresql+asyncpg://postgres:postgres@localhost:5432/diploma_matching_test pytest -v
 ```
 
-The database and endpoint tests share PostgreSQL fixtures and roll back their inserted records. Concurrent checks use independent connections in temporary schemas that they remove afterwards. Topic tests cover ownership, filters, associations, and statuses; quota/statistics tests use database fixtures representing approved, pending, and rejected applications. A concurrent fixture write verifies that quota reduction reads the committed approved count after waiting for the quota lock. Without `TEST_DATABASE_URL`, integration tests are skipped; smoke and configuration checks still run. Tests use a dedicated signing key. Team-capacity and application-approval endpoint tests will be added with those workflows.
+The database and endpoint tests share PostgreSQL fixtures and roll back their inserted records. Concurrent checks use independent connections in temporary schemas that they remove afterwards. Topic tests cover ownership, filters, associations, and statuses; quota/statistics tests use database fixtures representing approved, pending, and rejected applications. A concurrent fixture write verifies that quota reduction reads the committed approved count after waiting for the quota lock. Matching tests check hand-calculated scores, complementarity, empty profiles, eligibility, explanations, and repeated 500-candidate timings. Run `pytest tests/test_matching.py tests/test_recommendations.py -s` to see timings. Without `TEST_DATABASE_URL`, integration tests are skipped; smoke, pure matching, and configuration checks still run. Tests use a dedicated signing key. Team-capacity and application-approval endpoint tests will be added with those workflows.
 
 #### Frontend Build & Type Validation
 ```bash
