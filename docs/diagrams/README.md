@@ -34,13 +34,13 @@ The backend waits for the database health check; the frontend depends on backend
 
 ### Invitation acceptance
 
-The planned transaction locks the invited student's profile row, then the team, then the invitation. Locking the student profile serializes attempts to join different teams; locking the team serializes attempts to fill its last position. All membership-changing operations must follow the same lock order and enforce database uniqueness for accepted membership. Pending invitations do not reserve capacity.
+The implemented transaction locks the invited student's profile row, then the team, then the invitation. Locking the student profile serializes attempts to join different teams; locking the team serializes attempts to fill its last position. All membership-changing operations must follow the same lock order and enforce database uniqueness for accepted membership. Pending invitations do not reserve capacity.
 
 An invitation remains `INVITED` when acceptance fails. It becomes `ACCEPTED` only after membership is committed, or `DECLINED` when its recipient declines it. Missing resources return 404; attempts by another user return 403. A full or locked team, an already processed invitation, or existing membership returns 409 with no partial update. This uses the existing ER model's invitation status on `TEAM_MEMBER`; a separate invitation table is an alternative if invitation history is needed later.
 
 ### Application approval and quotas
 
-The planned transaction locks the supervisor quota row before the team, topic, and application. All approvals for that supervisor, quota edits, and future operations changing approved allocations must acquire the same supervisor lock. The approved-team count is read after obtaining that lock. Checking a cached or earlier count would allow concurrent approvals to exceed the limit.
+The implemented transaction locks the supervisor quota row before the team, topic, and application. All approvals for that supervisor, quota edits, and future operations changing approved allocations must acquire the same supervisor lock. The approved-team count is read after obtaining that lock. Checking a cached or earlier count would allow concurrent approvals to exceed the limit.
 
 Submitting an application sets the team to `LOCKED` and freezes its accepted roster. A team has at most one pending application. Approval revalidates topic ownership, pending application status, locked team status, roster size, topic availability, and remaining supervisor capacity. Application status, topic allocation, and team status change in one transaction. A quota or allocation conflict returns 409 and leaves the application pending. A different supervisor receives 403. Missing resources return 404. Rejection requires feedback, returns the team to `FORMING`, and does not consume quota.
 
@@ -52,7 +52,7 @@ The sequence diagrams show successful requests and significant authorization, ca
 
 ## Requirement Traceability
 
-Acceptance checks below are planned verification scenarios, not existing automated test results.
+Acceptance checks below define verification scenarios. Backend workflow and concurrency scenarios now have automated PostgreSQL coverage; the table alone is not evidence for production TLS, deployment security, or latency under load.
 
 | Requirement | Design evidence | Planned acceptance check |
 |---|---|---|
@@ -71,9 +71,9 @@ Acceptance checks below are planned verification scenarios, not existing automat
 
 ## Implementation Status and Remaining Design Work
 
-Current backend code includes authentication/RBAC, administrator setup, student profiles, skill/interest catalogs, supervisor-owned topic APIs, quota management, allocation statistics, and explainable topic/teammate recommendations. The [matching specification](../matching-spec.md) defines the implemented formulas and benchmarks. Team assembly and application submission/approval workflows remain planned.
+Current backend code includes authentication/RBAC, administrator setup, student profiles, skill/interest catalogs, supervisor-owned topic APIs, quota management, allocation statistics, explainable topic/teammate recommendations, team invitations, and application submission/decisions. The [matching specification](../matching-spec.md) defines the implemented formulas and benchmarks. Workflow APIs follow the invitation, application, and team state diagrams above.
 
-The ER diagram and its SVG export share one source model. The [database design](../database_design.md), entity models, and migration cover supervisor quotas, research interests, role coverage, accepted-membership uniqueness, and allocation constraints. API transactions enforcing aggregate capacity limits remain to be implemented. Matching formulas, weights, and an example explanation response also remain to be specified.
+The ER diagram and its SVG export share one source model. The [database design](../database_design.md), entity models, and migration cover supervisor quotas, research interests, role coverage, accepted-membership uniqueness, and allocation constraints. API transactions now enforce aggregate capacity limits with row locks and database uniqueness constraints. Independent-connection tests exercise competing API requests and verify the resulting membership/allocation invariants.
 
 ## Editing and Exporting
 

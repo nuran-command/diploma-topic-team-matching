@@ -4,7 +4,7 @@ FR-04, FR-05, NFR-02 and NFR-04 use deterministic, transparent weighted ranking.
 
 ## Topic ranking
 
-Only AVAILABLE topics owned by a current SUPERVISOR with remaining quota greater than zero are candidates. Remaining quota is `max_teams - approved applications`, bounded below by zero; pending applications do not consume it. Capacity is a hard eligibility criterion, not a popularity bonus. It is a read-time snapshot; the future approval transaction must recheck it under a quota lock.
+Only AVAILABLE topics owned by a current SUPERVISOR with remaining quota greater than zero are candidates. Remaining quota is `max_teams - approved applications`, bounded below by zero; pending applications do not consume it. Capacity is a hard eligibility criterion, not a popularity bonus. It is a read-time snapshot; the application approval transaction rechecks it under a quota lock.
 
 Let x contain student proficiency and y contain topic minimum proficiency on the union of skill IDs (missing values are zero). Dividing levels by five is optional because it cancels in cosine. Define:
 

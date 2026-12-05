@@ -1,0 +1,39 @@
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, Path, Query
+
+from app.api.dependencies import Session, Supervisor, require_roles
+from app.models import User
+from app.models.enums import ApplicationStatus, UserRole
+from app.schemas.workflow import ApplicationOut, ApplicationPage, ApprovalWrite, RejectionWrite
+from app.services import applications
+
+router = APIRouter(prefix="/applications", tags=["Topic applications"])
+ApplicantOrSupervisor = Annotated[User, Depends(require_roles(UserRole.STUDENT, UserRole.SUPERVISOR))]
+ApplicationId = Annotated[int, Path(gt=0, le=2147483647)]
+
+
+@router.get("", response_model=ApplicationPage)
+async def list_applications(
+    session: Session,
+    user: ApplicantOrSupervisor,
+    status: ApplicationStatus | None = None,
+    offset: Annotated[int, Query(ge=0, le=2147483647)] = 0,
+    limit: Annotated[int, Query(ge=1, le=100)] = 20,
+):
+    return await applications.list_applications(session, user, status, offset, limit)
+
+
+@router.get("/{application_id}", response_model=ApplicationOut)
+async def get_application(application_id: ApplicationId, session: Session, user: ApplicantOrSupervisor):
+    return await applications.get_application(session, user, application_id)
+
+
+@router.post("/{application_id}/approve", response_model=ApplicationOut)
+async def approve_application(application_id: ApplicationId, data: ApprovalWrite, session: Session, user: Supervisor):
+    return await applications.decide_application(session, user.id, application_id, True, data.feedback)
+
+
+@router.post("/{application_id}/reject", response_model=ApplicationOut)
+async def reject_application(application_id: ApplicationId, data: RejectionWrite, session: Session, user: Supervisor):
+    return await applications.decide_application(session, user.id, application_id, False, data.feedback)

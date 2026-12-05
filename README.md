@@ -177,7 +177,7 @@ Set `SECRET_KEY` in `backend/.env` to the generated value. The API refuses to st
 
 Students with a profile can call `GET /api/v1/recommendations/topics` and `GET /api/v1/recommendations/teammates` using a Bearer token. Both return ranked `items`, `total`, `offset`, and `limit` (default 20, maximum 100). Teammate results also identify the automatically detected context `team_id`, or null for a solo student.
 
-Each result includes a 0–100 `score` and structured `explainability`: criterion scores, weights, contributions, matched skills/interests, role coverage, prerequisite gaps, reasons, and incomplete-profile warnings. Topic candidates exclude unavailable topics and supervisors with exhausted quotas. Teammates exclude accepted team members and team leaders; incomplete FORMING teams use their roster's skills and roles. These read-only recommendations do not reserve places. Team/application workflows remain the next step.
+Each result includes a 0–100 `score` and structured `explainability`: criterion scores, weights, contributions, matched skills/interests, role coverage, prerequisite gaps, reasons, and incomplete-profile warnings. Topic candidates exclude unavailable topics and supervisors with exhausted quotas. Teammates exclude accepted team members and team leaders; incomplete FORMING teams use their roster's skills and roles. These read-only recommendations do not reserve places. Allocation is committed through the team/application workflow below.
 
 See [matching specification](docs/matching-spec.md) for formulas, role semantics, rounding, eligibility, and measured performance. Other account roles receive 403, missing authentication returns 401, a missing student profile returns 404, and a full/closed team receives 409 for teammate matching.
 
@@ -301,9 +301,35 @@ Prerequisite levels are integers from 1 to 5, team capacity is at least 2, and r
 
 Catalog filters are `q` (literal keyword search in title/description), `supervisor_id`, `status` (default `AVAILABLE`), `skill_ids`, `required_roles`, and `interest_ids`. Repeat list parameters to require every supplied skill, role, or interest; filters combine with AND. Pagination uses `offset` and `limit` (default 20, maximum 100), ordered by topic ID. Archived and allocated topics remain readable by explicit status filter or detail URL.
 
-Each topic's `supervisor` object includes `supervisor_id`, `full_name`, `max_teams`, `approved_teams`, and `remaining_teams`. Only `APPROVED` applications consume capacity. Topic creation and pending/rejected applications leave the used count unchanged. A supervisor may propose topics while their quota is zero. Quota updates lock the supervisor quota row and re-count approved applications after acquiring the lock; reducing the limit below that count returns 409. Allocation approval endpoints will be implemented with the team workflow and must use the same quota lock.
+Each topic's `supervisor` object includes `supervisor_id`, `full_name`, `max_teams`, `approved_teams`, and `remaining_teams`. Only `APPROVED` applications consume capacity. Topic creation and pending/rejected applications leave the used count unchanged. A supervisor may propose topics while their quota is zero. Quota updates and allocation decisions share the supervisor quota row lock and re-count approved applications after acquiring it; reducing the limit below that count returns 409.
 
 Statistics are calculated in one database statement. `total_students` includes student accounts without profiles. `students_in_teams` counts accepted memberships; pending invitations do not count. `allocated_students` counts distinct accepted members of teams with approved applications. `unallocated_students` includes everyone without a final approved allocation. Topic counts use their stored statuses. Supervisor capacity totals sum each supervisor's remaining slots; zero-quota supervisors have no capacity and are counted as at capacity. Historical rejected applications do not inflate approved-team or topic counts.
+
+#### Teams, Invitations and Topic Applications
+
+All requests require a Bearer token. Team and invitation endpoints are student-only; creation requires a student profile. Team members may read their team and its applications. Only the accepted leader edits team settings, invites students, or submits an application. Supervisors see and decide applications for their own topics. Administrators have no automatic membership or decision permissions.
+
+| Method and path | JSON body | Result |
+|---|---|---|
+| `POST /api/v1/teams` | `name`, optional `max_team_size` (default 3, minimum 2) | 201; team and leader's accepted membership created together. |
+| `GET /api/v1/teams/me` | — | Current team; 404 when unassigned. |
+| `GET /api/v1/teams/{id}` | — | Team settings and invitation/membership records, visible to its members. |
+| `PUT /api/v1/teams/{id}` | `name`, `max_team_size` | Replace settings while FORMING; capacity cannot be below the accepted roster. |
+| `POST /api/v1/teams/{id}/invitations` | `user_id`, optional `role_in_team` (default recipient's profile role) | 201; invitation to another unassigned student. |
+| `GET /api/v1/invitations` | — | Own invitation/membership records; optional `status`, `offset`, `limit`. |
+| `POST /api/v1/invitations/{id}/accept` | — | Recipient accepts if still unassigned and team is FORMING with a free place. |
+| `POST /api/v1/invitations/{id}/decline` | — | Recipient declines a pending invitation without changing the accepted roster. |
+| `POST /api/v1/teams/{id}/applications` | `topic_id`, `justification` | 201; new PENDING application and LOCKED team in one transaction. |
+| `GET /api/v1/applications` | — | Own team's applications or supervised-topic applications; optional `status`, `offset`, `limit`. |
+| `GET /api/v1/applications/{id}` | — | Accessible application and decision history. |
+| `POST /api/v1/applications/{id}/approve` | `{}` or `feedback` | Owning supervisor approves, allocates topic, finalizes team atomically. |
+| `POST /api/v1/applications/{id}/reject` | Nonempty `feedback` | Owning supervisor rejects and returns team to FORMING. |
+
+Pending invitations do not reserve a student or place. Invitations have terminal ACCEPTED/DECLINED states; duplicate invitations return 409. A team may have only one pending application. Submission and approval validate a nonempty accepted student roster including its leader against both current team and topic capacities, as defined in [database design](docs/database_design.md). Pending applications consume no supervisor quota. Approval locks quota → team → topic → application and checks the approved count after locking. Another approval for the same topic or beyond quota returns 409, leaving the losing application pending and its team locked; its supervisor can reject it with feedback.
+
+Team membership stays frozen during review and after approval. A rejected application remains in history; its team can accept outstanding invitations and submit a new application, including to the same available topic. Archived topics cannot receive new applications or approval, but existing applications can be rejected. Member removal, leadership transfer, reopening approved allocations, and demo seeding are separate future work.
+
+Lists return `items`, `total`, `offset` and `limit` (default 20, maximum 100), ordered by record ID. Missing credentials return 401, forbidden roles/ownership 403, missing resources 404, invalid payloads 422, and state/capacity conflicts 409. A database transaction failure rolls back the mutation and returns 503; reload the resource before retrying. Repeated decisions may return 409 and never create duplicate membership or allocation.
 
 #### Frontend Setup & Execution
 ```bash
@@ -341,7 +367,7 @@ DATABASE_URL=postgresql+asyncpg://postgres:postgres@localhost:5432/diploma_match
 TEST_DATABASE_URL=postgresql+asyncpg://postgres:postgres@localhost:5432/diploma_matching_test pytest -v
 ```
 
-The database and endpoint tests share PostgreSQL fixtures and roll back their inserted records. Concurrent checks use independent connections in temporary schemas that they remove afterwards. Topic tests cover ownership, filters, associations, and statuses; quota/statistics tests use database fixtures representing approved, pending, and rejected applications. A concurrent fixture write verifies that quota reduction reads the committed approved count after waiting for the quota lock. Matching tests check hand-calculated scores, complementarity, empty profiles, eligibility, explanations, and repeated 500-candidate timings. Run `pytest tests/test_matching.py tests/test_recommendations.py -s` to see timings. Without `TEST_DATABASE_URL`, integration tests are skipped; smoke, pure matching, and configuration checks still run. Tests use a dedicated signing key. Team-capacity and application-approval endpoint tests will be added with those workflows.
+The database and endpoint tests share PostgreSQL fixtures and roll back their inserted records. Concurrent checks use independent connections in temporary schemas that they remove afterwards. Topic tests cover ownership, filters, associations, and statuses; quota/statistics tests cover approved, pending, and rejected applications. Workflow tests exercise the full API scenario, rejection/reapplication, locked rosters, ownership, and rollback after simulated database failures. Concurrency tests confirm PostgreSQL lock waits before releasing competing requests, covering one student/two teams, the last team place, submission versus acceptance, duplicate submission/approval, topic uniqueness, and quota edits racing with approval. Matching tests check hand-calculated scores, complementarity, empty profiles, eligibility, explanations, and repeated 500-candidate timings. Run `pytest tests/test_matching.py tests/test_recommendations.py -s` to see timings. Without `TEST_DATABASE_URL`, integration tests are skipped; smoke, pure matching, and configuration checks still run. Tests use a dedicated signing key.
 
 #### Frontend Build & Type Validation
 ```bash

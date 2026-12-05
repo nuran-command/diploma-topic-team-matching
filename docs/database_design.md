@@ -1,6 +1,6 @@
 # Database Design
 
-This document specifies the PostgreSQL model for FR-01 through FR-08. The [editable ER diagram](diagrams/database_er_diagram.mmd) and its [SVG export](diagrams/database_er_diagram.svg) describe the same schema. SQLAlchemy models and migrations implement the 14 tables and database constraints below. Authentication/RBAC, profiles, catalogs, supervisor-owned topics, quota updates, and allocation statistics are implemented. Matching and team/application workflows remain subsequent steps.
+This document specifies the PostgreSQL model for FR-01 through FR-08. The [editable ER diagram](diagrams/database_er_diagram.mmd) and its [SVG export](diagrams/database_er_diagram.svg) describe the same schema. SQLAlchemy models and migrations implement the 14 tables and database constraints below. Authentication/RBAC, profiles, catalogs, supervisor-owned topics, quota updates, allocation statistics, matching, and team/application workflows are implemented.
 
 ## Entities and Relationships
 
@@ -86,7 +86,7 @@ In addition to primary and unique indexes, plan indexes for `TOPIC(supervisor_id
 
 ## Verification Plan
 
-Database constraint checks run against a migrated PostgreSQL test database. Authentication, RBAC, profiles, catalogs, topics, quota updates, and allocation statistics are covered by backend tests. The quota waiting/counting protocol is checked with independent database connections and an approved-application fixture. Team-capacity and application-approval endpoint scenarios remain planned for their corresponding implementation steps.
+Database constraint checks run against a migrated PostgreSQL test database. Backend tests cover authentication, RBAC, profiles, catalogs, topics, quota updates, allocation statistics, matching, and the team/invitation/application workflow. API concurrency tests use independent database connections in temporary schemas, hold coordinating rows, confirm requests are waiting on PostgreSQL locks, and then release them. They check student membership, final-slot capacity, submission/acceptance serialization, duplicate submission/approval, topic allocation, and approval racing with a quota reduction in either order. Simulated database failures verify rollback after partial team creation and after flushing all three allocation state changes.
 
 | Requirement | Database and API scenarios |
 |---|---|
