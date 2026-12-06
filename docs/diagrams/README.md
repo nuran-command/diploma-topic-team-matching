@@ -30,7 +30,7 @@ The existing component view represents logical modules inside one FastAPI applic
 
 The deployment view follows the current [Docker Compose file](../../docker-compose.yml). The browser downloads the React build from Nginx at `localhost:5173` and calls FastAPI directly at `localhost:8000`; Nginx is not configured as an API reverse proxy. PostgreSQL is available to containers as `db:5432`, with a development host mapping at `localhost:5432`. The `postgres_data` volume retains data across container restarts.
 
-The backend waits for the database health check; the frontend depends on backend startup, which does not guarantee API readiness. The SQLAlchemy connection is shown as planned because the current application has no database session. The diagram describes local HTTP development. A production TLS endpoint, restricted database exposure, and production readiness checks require a separate deployment configuration.
+The backend waits for the database health check, applies Alembic migrations, optionally loads the demo dataset, and starts the API. The frontend waits for backend health. Async SQLAlchemy sessions are implemented. Compose publishes ports on localhost; the diagram describes local HTTP development. A production TLS endpoint requires a separate deployment configuration. The [verification matrix](../verification_matrix.md) records the tested scope.
 
 ### Invitation acceptance
 

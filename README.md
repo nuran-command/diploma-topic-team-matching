@@ -138,19 +138,65 @@ cp .env.example .env
 openssl rand -hex 32
 ```
 
-Set `SECRET_KEY` in `.env` to the generated value, then start the services and apply the schema:
+Set `SECRET_KEY` in `.env` to the generated value, then start the services:
 
 ```bash
-docker compose build
-docker compose up -d db
-docker compose run --rm backend alembic upgrade head
-docker compose up -d
+docker compose up --build -d --wait
 ```
 
 - **Frontend Client:** [http://localhost:5173](http://localhost:5173)
 - **Backend API:** [http://localhost:8000](http://localhost:8000)
 - **Interactive API Documentation (Swagger UI):** [http://localhost:8000/docs](http://localhost:8000/docs)
 - **PostgreSQL Database:** `localhost:5432` (db: `diploma_matching_db`)
+
+The backend waits for PostgreSQL, applies Alembic migrations, loads demo data when `DEMO_SEED_ENABLED=true`, then starts the API. The frontend waits for backend health. `.env.example` enables the demo; without that variable Compose skips demo seeding. Python package versions used by the demo build are constrained by `backend/requirements.lock`. Ports bind to localhost and can be changed with `POSTGRES_PORT`, `BACKEND_PORT`, and `FRONTEND_PORT`.
+
+Check readiness and rerun the seed:
+
+```bash
+docker compose ps
+curl http://localhost:8000/health
+docker compose exec backend python -m app.seed
+```
+
+Initial seeding requires an empty user database and commits the complete dataset in one transaction. Existing catalogs are reused by case-insensitive name; missing demo catalog entries are added without changing existing entries. Repeated runs preserve accounts, passwords, quota edits, invitations and application decisions. They do not reset the demonstration. For an existing user database set `DEMO_SEED_ENABLED=false`; use a separate fresh Compose project for demo data:
+
+```bash
+POSTGRES_PORT=55432 BACKEND_PORT=58000 FRONTEND_PORT=55173 docker compose -p diploma-demo up --build -d --wait
+```
+
+The project name isolates its volume; stop it with `docker compose -p diploma-demo down`. Normal `down` keeps data for the next demonstration.
+
+#### Demo accounts
+
+These fictional accounts are created only by the demo seed. Their public passwords are for the local demonstration stand.
+
+| Login | Password | Role / demo purpose |
+|---|---|---|
+| `demo.admin@astanait.edu.kz` | `DemoAdmin2026!` | Department admin; quotas and allocation statistics |
+| `demo.supervisor.web@astanait.edu.kz` | `DemoTeacher2026!` | Supervisor; quota 2; web topics |
+| `demo.supervisor.data@astanait.edu.kz` | `DemoTeacher2026!` | Supervisor; quota 3; pending learning-analytics application |
+| `demo.supervisor.systems@astanait.edu.kz` | `DemoTeacher2026!` | Supervisor; quota 1; security and IoT topics |
+| `demo.student.backend@astanait.edu.kz` | `DemoStudent2026!` | Backend; leader of Demo Web Research |
+| `demo.student.frontend@astanait.edu.kz` | `DemoStudent2026!` | Frontend; accepted Web Research member |
+| `demo.student.ml@astanait.edu.kz` | `DemoStudent2026!` | Data/ML; pending Web Research invitation |
+| `demo.student.fullstack@astanait.edu.kz` | `DemoStudent2026!` | Fullstack; solo, recommendation demonstration |
+| `demo.student.mobile@astanait.edu.kz` | `DemoStudent2026!` | Mobile; solo, IoT interests |
+| `demo.student.data@astanait.edu.kz` | `DemoStudent2026!` | Data/ML; leader of locked Demo Learning Analytics |
+| `demo.student.api@astanait.edu.kz` | `DemoStudent2026!` | Backend; solo, security interests |
+| `demo.student.ui@astanait.edu.kz` | `DemoStudent2026!` | Frontend; accepted Learning Analytics member |
+| `demo.student.platform@astanait.edu.kz` | `DemoStudent2026!` | Fullstack; solo, platform/IoT interests |
+| `demo.student.research@astanait.edu.kz` | `DemoStudent2026!` | Data/ML; solo, AI/data-science interests |
+
+Demonstration order in [Swagger](http://localhost:8000/docs):
+
+1. Call `POST /api/v1/auth/login`, copy `access_token`, and enter it in **Authorize**. Switch accounts by replacing the token.
+2. As `demo.student.fullstack`, show `/profiles/me`, `/topics`, and both `/recommendations` endpoints with criterion contributions and reasons.
+3. As `demo.student.ml`, list `/invitations?status=INVITED`, take the returned invitation ID and accept it. Web Research now has three accepted members; its backend leader can submit it to the matching-system topic using IDs returned by `/teams/me` and `/topics`.
+4. As `demo.supervisor.data`, list `/applications?status=PENDING`; approve the preloaded learning-analytics application or reject it with feedback. Show the corresponding team and topic state changes using authorized accounts.
+5. As `demo.admin`, show `/admin/supervisors` and `/admin/allocations/statistics`. A repeated approval returns 409 and does not allocate twice.
+
+All resource IDs are discovered through the API; the seed does not assume sequence counters start at one. The [verification matrix](docs/verification_matrix.md) maps FR/NFR requirements to diagrams, endpoints, tests, and benchmark results for Chapter 4.
 
 To stop all services:
 ```bash
@@ -166,7 +212,7 @@ docker compose down
 cd backend
 python3 -m venv venv
 source venv/bin/activate
-pip install -r requirements.txt
+pip install -r requirements.txt -c requirements.lock
 cp .env.example .env
 openssl rand -hex 32
 ```
@@ -194,10 +240,11 @@ From `backend/`, with the virtual environment activated:
 ```bash
 alembic current
 alembic upgrade head
+python -m app.seed
 uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 ```
 
-`DATABASE_URL` uses `postgresql+asyncpg://`. Local Python commands connect to `localhost:5432`; the backend container connects to `db:5432`. The initial migration creates the 14 tables in the ER model.
+`DATABASE_URL` uses `postgresql+asyncpg://`. Local Python commands connect to `localhost:5432`; the backend container connects to `db:5432`. The initial migration creates the 14 tables in the ER model. `python -m app.seed` is optional for manual setup and requires an empty user database on its first run; skip it when working with existing users.
 
 - API: `http://localhost:8000`
 - Swagger UI: `http://localhost:8000/docs`
@@ -327,7 +374,7 @@ All requests require a Bearer token. Team and invitation endpoints are student-o
 
 Pending invitations do not reserve a student or place. Invitations have terminal ACCEPTED/DECLINED states; duplicate invitations return 409. A team may have only one pending application. Submission and approval validate a nonempty accepted student roster including its leader against both current team and topic capacities, as defined in [database design](docs/database_design.md). Pending applications consume no supervisor quota. Approval locks quota → team → topic → application and checks the approved count after locking. Another approval for the same topic or beyond quota returns 409, leaving the losing application pending and its team locked; its supervisor can reject it with feedback.
 
-Team membership stays frozen during review and after approval. A rejected application remains in history; its team can accept outstanding invitations and submit a new application, including to the same available topic. Archived topics cannot receive new applications or approval, but existing applications can be rejected. Member removal, leadership transfer, reopening approved allocations, and demo seeding are separate future work.
+Team membership stays frozen during review and after approval. A rejected application remains in history; its team can accept outstanding invitations and submit a new application, including to the same available topic. Archived topics cannot receive new applications or approval, but existing applications can be rejected. Member removal, leadership transfer, and reopening approved allocations remain outside this workflow. Demo seeding is available through the Quick Start above.
 
 Lists return `items`, `total`, `offset` and `limit` (default 20, maximum 100), ordered by record ID. Missing credentials return 401, forbidden roles/ownership 403, missing resources 404, invalid payloads 422, and state/capacity conflicts 409. A database transaction failure rolls back the mutation and returns 503; reload the resource before retrying. Repeated decisions may return 409 and never create duplicate membership or allocation.
 
@@ -363,8 +410,8 @@ Database and authentication endpoint tests require a separate PostgreSQL databas
 
 ```bash
 docker compose exec db createdb -U postgres diploma_matching_test
-DATABASE_URL=postgresql+asyncpg://postgres:postgres@localhost:5432/diploma_matching_test alembic upgrade head
-TEST_DATABASE_URL=postgresql+asyncpg://postgres:postgres@localhost:5432/diploma_matching_test pytest -v
+docker compose run --rm -e DATABASE_URL=postgresql+asyncpg://postgres:postgres@db:5432/diploma_matching_test backend alembic upgrade head
+docker compose run --rm -e TEST_DATABASE_URL=postgresql+asyncpg://postgres:postgres@db:5432/diploma_matching_test backend python -m pytest -q
 ```
 
 The database and endpoint tests share PostgreSQL fixtures and roll back their inserted records. Concurrent checks use independent connections in temporary schemas that they remove afterwards. Topic tests cover ownership, filters, associations, and statuses; quota/statistics tests cover approved, pending, and rejected applications. Workflow tests exercise the full API scenario, rejection/reapplication, locked rosters, ownership, and rollback after simulated database failures. Concurrency tests confirm PostgreSQL lock waits before releasing competing requests, covering one student/two teams, the last team place, submission versus acceptance, duplicate submission/approval, topic uniqueness, and quota edits racing with approval. Matching tests check hand-calculated scores, complementarity, empty profiles, eligibility, explanations, and repeated 500-candidate timings. Run `pytest tests/test_matching.py tests/test_recommendations.py -s` to see timings. Without `TEST_DATABASE_URL`, integration tests are skipped; smoke, pure matching, and configuration checks still run. Tests use a dedicated signing key.
