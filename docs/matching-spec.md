@@ -21,7 +21,7 @@ FULLSTACK expands to FRONTEND and BACKEND on both sides; ML denotes Data/ML. MOB
 
 Without a team, context is the requesting student. If the student is an accepted member or leader of a team, use that team's accepted roster plus its leader, counting each profile once. Only FORMING teams with a free place receive recommendations (otherwise 409). Team roles use accepted `role_in_team`; a leader without an accepted roster entry uses their profile role. Invitations do not count as membership. Conflicting existing team contexts return 409.
 
-Candidates must be current students with profiles, excluding the caller, any accepted team member and any team leader. Pending invitations do not reserve students. Context skill levels are the maximum per skill; context interests and capabilities are unions.
+Candidates must be current students with profiles and the same administrator-confirmed study program as the caller, excluding the caller, any accepted team member and any team leader. A missing confirmed program returns 409 before teammate ranking; individual topic discovery remains available. Pending invitations do not reserve students. Context skill levels are the maximum per skill; context interests and capabilities are unions.
 
 - `skill = sum(max(candidate[k] - context[k], 0)) / sum(candidate[k])`, or zero for a candidate without skills. This rewards new skills and stronger levels while discounting redundancy.
 - Let C be candidate capabilities, B context capabilities, `new = |C - B| / |C|`, `duplicate = |C ∩ B| / |C|`.

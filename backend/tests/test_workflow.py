@@ -175,7 +175,7 @@ async def test_rejection_requires_feedback(client, workflow_data, body):
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("body", [{"name": " "}, {"name": "Team", "max_team_size": 1}, {"name": "Team", "max_team_size": True}, {"name": "Team", "leader_id": 1}])
+@pytest.mark.parametrize("body", [{"name": " "}, {"name": "Team", "max_team_size": 0}, {"name": "Team", "max_team_size": 4}, {"name": "Team", "max_team_size": True}, {"name": "Team", "leader_id": 1}])
 async def test_team_validation(client, workflow_data, body):
     assert (await client.post("/api/v1/teams", json=body, headers=workflow_data["headers"][0])).status_code == 422
 

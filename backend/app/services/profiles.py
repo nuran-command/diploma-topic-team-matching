@@ -5,10 +5,11 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models import Interest, Skill, StudentInterest, StudentProfile, StudentSkill, User
+from app.models import Interest, Skill, StudentInterest, StudentProfile, StudentSkill, StudyProgram, User
 from app.models.enums import DevelopmentRole, UserRole
 from app.schemas.catalogs import InterestOut
 from app.schemas.profiles import ProfileOut, ProfilePage, ProfilePublic, ProfileSkillOut, ProfileWrite
+from app.schemas.programs import ProgramOut
 from app.services.catalogs import validate_catalog_ids
 
 
@@ -20,6 +21,8 @@ async def profile_views(session: AsyncSession, rows) -> list[ProfilePublic]:
     if not rows:
         return []
     profile_ids = [profile.id for profile, name in rows]
+    program_ids = {profile.program_id for profile, name in rows if profile.program_id is not None}
+    programs = {item.id: ProgramOut.model_validate(item) for item in await session.scalars(select(StudyProgram).where(StudyProgram.id.in_(program_ids)))} if program_ids else {}
     skills = defaultdict(list)
     query = (
         select(StudentSkill.profile_id, StudentSkill.skill_id, Skill.name, Skill.category, StudentSkill.proficiency_level)
@@ -40,6 +43,7 @@ async def profile_views(session: AsyncSession, rows) -> list[ProfilePublic]:
         interests[profile_id].append(InterestOut(id=interest_id, name=name))
     return [
         ProfilePublic(
+            program=programs.get(profile.program_id),
             user_id=profile.user_id,
             full_name=name,
             primary_role=profile.primary_role,

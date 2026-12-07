@@ -1,0 +1,16 @@
+# Backend delivery roadmap
+
+Work remains incremental: audit existing implementations, implement one scope, verify it, and commit it separately. Frontend implementation belongs to Yerasyl; its APIs and integration requirements are coordinated with Nurdan.
+
+| Step | Scope | Status / acceptance |
+|---|---|---|
+| 1 | Confirmed study programs and teams of 1–3 | Implemented: admin-managed programs, read-only profile program, same-program invitations/membership/recommendations, revalidation at application submission/approval, safe legacy migration and concurrency checks. |
+| 2 | Public supervisor profiles | Next: students can view an authenticated directory/card with supervisor biography, department and research interests, existing topics and remaining capacity. Supervisors edit their own public information; administrators retain quota control. Reuse `GET /topics?supervisor_id=...` and the existing application workflow. |
+| 3 | Administrator CSV import | Preview, validate and confirm student/supervisor records supplied for an approved pilot; identify duplicates by stable IDs/email and assign confirmed programs without importing passwords. University integration is not assumed. |
+| 4 | Team-to-topic recommendations | Evaluate the accepted team's combined skills, roles and interests; explain coverage and missing requirements while preserving existing individual ranking. |
+| 5 | Pilot evaluation | Compare multi-criteria ranking against skill-only and random baselines; collect relevance/explanation feedback from volunteer students and supervisors, report actual results and limitations. |
+| Supporting delivery | CI and frontend integration | PostgreSQL migration/tests in GitHub Actions; agree API scenarios with the frontend developer and verify the complete browser workflow. |
+
+Supervisor-owned topic creation/editing/archiving, topic browsing/filtering, student applications and supervisor approval/rejection already exist. A student selects an available supervisor's topic by submitting an application; allocation becomes final only after that supervisor approves within quota. A public supervisor biography is a separate extension, not a replacement for those endpoints.
+
+A conversational assistant is optional after the MVP. Its useful role would be clarifying interests and explaining actual API recommendations; it must not invent topics, remaining quotas or acceptance decisions. Production access, verified university identity, backups and deployment security are addressed before a real AITU pilot rather than assumed from the demo.

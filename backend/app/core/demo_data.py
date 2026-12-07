@@ -6,6 +6,8 @@ DEMO_PASSWORDS = {
     UserRole.STUDENT: "DemoStudent2026!",
 }
 DEMO_DOMAIN = "astanait.edu.kz"
+DEMO_PROGRAMS = (("SE", "Software Engineering"), ("IT", "Information Technology"), ("CS", "Computer Science"))
+DEMO_STUDENT_PROGRAMS = ("SE", "SE", "SE", "CS", "IT", "CS", "IT", "CS", "IT", "CS")
 DEMO_ADMIN = ("demo.admin", "Demo Department Administrator")
 DEMO_SUPERVISORS = (
     ("demo.supervisor.web", "Aigerim Sadykova", 2),

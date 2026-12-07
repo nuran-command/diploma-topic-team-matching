@@ -87,8 +87,10 @@ async def test_student_profile_unique_keys(session, records, column):
     "UPDATE supervisor_profiles SET max_teams = -1",
     "UPDATE student_profiles SET primary_role = 'UNKNOWN'",
     "UPDATE topics SET status = 'UNKNOWN'",
-    "UPDATE topics SET max_team_size = 1",
-    "UPDATE teams SET max_team_size = 1",
+    "UPDATE topics SET max_team_size = 0",
+    "UPDATE teams SET max_team_size = 0",
+    "UPDATE topics SET max_team_size = 4",
+    "UPDATE teams SET max_team_size = 4",
     "UPDATE teams SET status = 'UNKNOWN'",
 ])
 async def test_database_rejects_invalid_values(session, records, statement):

@@ -11,6 +11,7 @@ from app.models import Application, StudentProfile, SupervisorProfile, Team, Tea
 from app.models.enums import ApplicationStatus, InvitationStatus, TeamStatus, TopicStatus, UserRole
 from tests.helpers import authorization
 from tests.workflow_helpers import create, invite, submit, workflow_cohort
+from tests.program_helpers import study_program_id
 
 
 @pytest_asyncio.fixture
@@ -169,3 +170,25 @@ async def test_quota_reduction_serializes_with_approval(concurrent_workflow, app
         approved = await session.scalar(select(func.count()).select_from(Application).where(Application.status == ApplicationStatus.APPROVED))
         assert approved <= quota.max_teams
         assert approved == (1 if approval_first else 0)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("assignment_first", [True, False])
+async def test_program_assignment_serializes_with_acceptance(concurrent_workflow, assignment_first):
+    client, data, sessions = concurrent_workflow
+    async with sessions() as session:
+        program_id = await study_program_id(session, "CS")
+        await session.commit()
+    team_id = await create(client, data)
+    invitation_id = await invite(client, data, team_id)
+    assign = lambda: client.put(f"/api/v1/admin/students/{data['students'][1]}/program", json={"program_id": program_id}, headers=data["admin_headers"])
+    accept = lambda: client.post(f"/api/v1/invitations/{invitation_id}/accept", headers=data["headers"][1])
+    responses = await compete(sessions, select(StudentProfile).where(StudentProfile.id == data["profiles"][1]), [assign, accept] if assignment_first else [accept, assign], ordered=True)
+    assert [response.status_code for response in responses] == [200, 409]
+    async with sessions() as session:
+        profile = await session.get(StudentProfile, data["profiles"][1])
+        invitation = await session.get(TeamMember, invitation_id)
+        if assignment_first:
+            assert profile.program_id == program_id and invitation.invitation_status == InvitationStatus.INVITED
+        else:
+            assert profile.program_id != program_id and invitation.invitation_status == InvitationStatus.ACCEPTED

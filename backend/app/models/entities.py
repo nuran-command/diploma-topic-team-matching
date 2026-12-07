@@ -22,6 +22,18 @@ class User(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
+class StudyProgram(Base):
+    __tablename__ = "study_programs"
+    __table_args__ = (
+        CheckConstraint("code = upper(btrim(code)) AND length(code) > 0", name="code_normalized"),
+        CheckConstraint("length(btrim(name)) > 0", name="name_nonempty"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    code: Mapped[str] = mapped_column(String(20), unique=True)
+    name: Mapped[str] = mapped_column(String(200))
+
+
 class StudentProfile(Base):
     __tablename__ = "student_profiles"
     __table_args__ = (CheckConstraint("length(btrim(student_id)) > 0", name="student_id_nonempty"),)
@@ -29,6 +41,7 @@ class StudentProfile(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="RESTRICT"), unique=True)
     student_id: Mapped[str] = mapped_column(String(100), unique=True)
+    program_id: Mapped[int | None] = mapped_column(ForeignKey("study_programs.id", ondelete="RESTRICT"), index=True)
     primary_role: Mapped[DevelopmentRole] = mapped_column(enum_column(DevelopmentRole, "development_role"))
     gpa: Mapped[float | None]
     bio: Mapped[str | None] = mapped_column(Text)
@@ -88,7 +101,7 @@ class StudentInterest(Base):
 class Topic(Base):
     __tablename__ = "topics"
     __table_args__ = (
-        CheckConstraint("max_team_size >= 2", name="max_team_size_minimum"),
+        CheckConstraint("max_team_size BETWEEN 1 AND 3", name="max_team_size_range"),
         CheckConstraint("length(btrim(title)) > 0", name="title_nonempty"),
         Index("ix_topics_supervisor_id_status", "supervisor_id", "status"),
     )
@@ -136,7 +149,7 @@ class Team(Base):
     __tablename__ = "teams"
     __table_args__ = (
         CheckConstraint("length(btrim(name)) > 0", name="name_nonempty"),
-        CheckConstraint("max_team_size >= 2", name="max_team_size_minimum"),
+        CheckConstraint("max_team_size BETWEEN 1 AND 3", name="max_team_size_range"),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)

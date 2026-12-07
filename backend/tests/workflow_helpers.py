@@ -1,14 +1,16 @@
 from app.models import StudentProfile, SupervisorProfile, Topic, User
 from app.models.enums import DevelopmentRole, UserRole
 from tests.helpers import authorization
+from tests.program_helpers import study_program_id
 
 
 async def workflow_cohort(session):
+    program_id = await study_program_id(session)
     students = [User(email=f"flow-{index}@astanait.edu.kz", full_name=f"Student {index}", hashed_password="hash", role=UserRole.STUDENT) for index in range(8)]
     supervisors = [User(email=f"supervisor-{index}@astanait.edu.kz", full_name=f"Supervisor {index}", hashed_password="hash", role=UserRole.SUPERVISOR) for index in range(2)]
     session.add_all([*students, *supervisors])
     await session.flush()
-    profiles = [StudentProfile(user_id=user.id, student_id=f"FLOW-{index}", primary_role=DevelopmentRole.BACKEND) for index, user in enumerate(students)]
+    profiles = [StudentProfile(user_id=user.id, student_id=f"FLOW-{index}", primary_role=DevelopmentRole.BACKEND, program_id=program_id) for index, user in enumerate(students)]
     session.add_all([*profiles, *[SupervisorProfile(user_id=user.id, max_teams=1) for user in supervisors]])
     await session.flush()
     topics = [Topic(supervisor_id=supervisors[0 if index < 3 else 1].id, title=f"Topic {index}", description="Description", expected_deliverables="Results", max_team_size=3) for index in range(4)]

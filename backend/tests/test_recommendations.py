@@ -9,14 +9,16 @@ from sqlalchemy import event
 from app.models import Application, StudentInterest, StudentProfile, StudentSkill, SupervisorProfile, Team, TeamMember, Topic, TopicInterest, TopicPrerequisite, TopicRole, User
 from app.models.enums import ApplicationStatus, DevelopmentRole, InvitationStatus, TeamStatus, TopicStatus, UserRole
 from tests.helpers import authorization
+from tests.program_helpers import study_program_id
 
 
 @pytest_asyncio.fixture
 async def matching_data(session, actors, catalog_items):
+    program_id = await study_program_id(session)
     users = [actors[UserRole.STUDENT], *[User(email=f"matching-{i}@astanait.edu.kz", full_name=f"Student {i}", hashed_password="hash", role=UserRole.STUDENT) for i in range(1, 5)]]
     session.add_all(users[1:])
     await session.flush()
-    profiles = [StudentProfile(user_id=user.id, student_id=f"MATCH-{index}", primary_role=role) for index, (user, role) in enumerate(zip(users, [DevelopmentRole.BACKEND, DevelopmentRole.FRONTEND, DevelopmentRole.BACKEND, DevelopmentRole.ML, DevelopmentRole.MOBILE]))]
+    profiles = [StudentProfile(user_id=user.id, student_id=f"MATCH-{index}", primary_role=role, program_id=program_id) for index, (user, role) in enumerate(zip(users, [DevelopmentRole.BACKEND, DevelopmentRole.FRONTEND, DevelopmentRole.BACKEND, DevelopmentRole.ML, DevelopmentRole.MOBILE]))]
     session.add_all(profiles)
     quota = await session.get(SupervisorProfile, actors[UserRole.SUPERVISOR].id)
     quota.max_teams = 1
@@ -169,10 +171,11 @@ async def test_pagination_validation(client, actors, endpoint, query):
 
 @pytest.mark.asyncio
 async def test_500_profile_api_performance(client, session, actors, catalog_items):
+    program_id = await study_program_id(session)
     users = [User(email=f"cohort-{index}@astanait.edu.kz", full_name=f"Candidate {index}", hashed_password="hash", role=UserRole.STUDENT) for index in range(500)]
     session.add_all(users)
     await session.flush()
-    profiles = [StudentProfile(user_id=user.id, student_id=f"COHORT-{index}", primary_role=DevelopmentRole.FRONTEND) for index, user in enumerate([actors[UserRole.STUDENT], *users])]
+    profiles = [StudentProfile(user_id=user.id, student_id=f"COHORT-{index}", primary_role=DevelopmentRole.FRONTEND, program_id=program_id) for index, user in enumerate([actors[UserRole.STUDENT], *users])]
     session.add_all(profiles)
     await session.flush()
     for index, item in enumerate(profiles):

@@ -12,6 +12,7 @@ from app.api.quotas import router as quotas_router
 from app.api.recommendations import router as recommendations_router
 from app.api.teams import router as teams_router
 from app.api.applications import router as applications_router
+from app.api.programs import router as programs_router
 from app.core.config import settings
 from app.core.database import engine, session_factory
 from app.core.security import signing_key
@@ -53,6 +54,7 @@ app.include_router(quotas_router, prefix=settings.API_V1_STR)
 app.include_router(recommendations_router, prefix=settings.API_V1_STR)
 app.include_router(teams_router, prefix=settings.API_V1_STR)
 app.include_router(applications_router, prefix=settings.API_V1_STR)
+app.include_router(programs_router, prefix=settings.API_V1_STR)
 
 
 @app.get("/")

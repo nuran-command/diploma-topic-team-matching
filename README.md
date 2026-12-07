@@ -16,7 +16,7 @@
   3. Skill imbalance within student teams (e.g., teams lacking a backend developer or ML specialist).
   4. Workload distribution bottlenecks where popular supervisors are overloaded while topics overlap or duplicate.
 - **Target Users:**
-  - **Students:** Browse catalogued topics, complete verified skill/role profiles, discover matching thesis topics, and find complementary teammates.
+  - **Students:** Browse catalogued topics, declare skill/role profiles, discover matching thesis topics, and find complementary teammates.
   - **Thesis Supervisors (Faculty):** Propose project topics with explicit technical prerequisites, review candidate teams, and approve final rosters.
   - **Dean's Office & Department Administration:** Oversee quotas, manage university-wide topic distributions, and monitor supervisor workloads.
 - **Aim:** To design, implement, and evaluate an intelligent web platform that automates topic discovery and balanced, role-based student team formation using profile-matching algorithms.
@@ -43,7 +43,7 @@
   - **Out-of-Scope:**
     - Native mobile applications (system is desktop and mobile web responsive).
     - Code execution or plagiarism detection environments for thesis files.
-- **Current Development Status:** Database models, migrations, JWT/RBAC, student profiles, skill/interest catalogs, topic APIs, supervisor quotas, and allocation statistics are implemented. Matching and team/application workflows are subsequent steps.
+- **Current Development Status:** Database models, migrations, JWT/RBAC, student profiles, skill/interest catalogs, topic APIs, supervisor quotas, and allocation statistics are implemented. Matching, team/application workflows, and administrator-confirmed study programs are implemented. Teams contain 1–3 accepted students from the same program. Frontend integration and pilot evaluation remain in progress; see the [backend roadmap](docs/backend_roadmap.md).
 
 ---
 
@@ -51,7 +51,7 @@
 - **Frontend:** React.js, TypeScript / JavaScript, Vite, Tailwind CSS, Axios, React Router
 - **Backend:** Python (FastAPI), Pydantic v2, SQLAlchemy, Uvicorn
 - **Database:** PostgreSQL 16 (Relational schema for student profiles, technical skills, topics, and team memberships)
-- **Intelligent Engine:** Vector cosine similarity & weighted multi-criteria ranking algorithm (Scikit-learn, NumPy)
+- **Intelligent Engine:** Deterministic cosine similarity and weighted multi-criteria ranking implemented in Python
 - **DevOps & Tooling:** Docker, Docker Compose, Git (GitHub), YouTrack (Agile Task Board), Postman, Pytest
 
 ---
@@ -61,7 +61,7 @@
 ### 5.1 Functional Requirements (FR)
 - **FR-01 (Authentication & RBAC):** The system shall authenticate users via university credentials and enforce Role-Based Access Control for Students, Thesis Supervisors, and Department Administrators.
 - **FR-02 (Student Profile & Skill Inventory):** Students shall create and maintain profiles declaring their technical competencies, proficiency ratings, preferred development roles (Frontend, Backend, Fullstack, ML/Data, Mobile), and research track interests.
-- **FR-03 (Topic Creation & Catalog Management):** Supervisors shall propose diploma project topics with structured parameters: title, problem scope, expected deliverables, maximum student team capacity (typically 2–3 students), and mandatory prerequisite skill tags.
+- **FR-03 (Topic Creation & Catalog Management):** Supervisors shall propose diploma project topics with structured parameters: title, problem scope, expected deliverables, maximum student team capacity (1–3 students), and mandatory prerequisite skill tags.
 - **FR-04 (Intelligent Topic Recommendation):** The system shall compute and rank recommended topics for each student using multi-criteria vector similarity matching against declared competencies and project interests.
 - **FR-05 (Complementary Teammate Matching):** Unassigned students shall receive teammate recommendations designed to maximize complementary role coverage and minimize skill redundancy.
 - **FR-06 (Team Assembly & Opt-In Workflow):** Students shall be able to create teams, dispatch mutual invitations, track invitation statuses, and join approved rosters.
@@ -244,11 +244,21 @@ python -m app.seed
 uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 ```
 
-`DATABASE_URL` uses `postgresql+asyncpg://`. Local Python commands connect to `localhost:5432`; the backend container connects to `db:5432`. The initial migration creates the 14 tables in the ER model. `python -m app.seed` is optional for manual setup and requires an empty user database on its first run; skip it when working with existing users.
+`DATABASE_URL` uses `postgresql+asyncpg://`. Local Python commands connect to `localhost:5432`; the backend container connects to `db:5432`. Migration 0001 creates the original 14 tables; 0003 adds the study-program catalog and enforces capacities of 1–3. `python -m app.seed` is optional for manual setup and requires an empty user database on its first run; skip it when working with existing users.
 
 - API: `http://localhost:8000`
 - Swagger UI: `http://localhost:8000/docs`
 - Health check: `http://localhost:8000/health`
+
+#### Confirmed Study Programs
+
+`GET /api/v1/programs` lists study programs for authenticated users. Only a department administrator can `POST /api/v1/programs`, `PUT /api/v1/programs/{id}`, or `PUT /api/v1/admin/students/{user_id}/program` with `{"program_id": id}`. Program writes accept `code` and `name`; codes are normalized to uppercase and unique. Students cannot assign or change their own program through profile updates. Profile responses include a read-only `program` object; team responses derive it from the leader's confirmed program.
+
+A student needs a confirmed program before creating/joining a team or requesting teammate recommendations (409 otherwise). Every accepted member must have the leader's program. Cross-program invitations/acceptance are rejected, and teammate recommendations exclude other or unconfirmed programs. Applications revalidate the whole accepted roster on submission and approval. Team/topic maximum sizes must be integers from 1 to 3; a single-student team can submit and receive approval.
+
+An administrator can correct an unassigned student's program, but cannot change an accepted team member's already confirmed program. Program assignments use profile → team locks, shared with invitation acceptance. Legacy null programs can be confirmed initially when they agree with all known team members, including while an existing application is pending. Migration 0003 does not infer programs from names, emails or group numbers; it stops if existing capacities/rosters exceed three so those records can be reviewed without silent modification. Downgrading to 0002 requires resolving capacities of one, which the old schema does not support.
+
+Fresh demo data includes sample SE, CS and IT programs (example labels, not an authoritative AITU registry). Both demo teams and the outstanding invitation remain within one program. Rerunning seed after an upgrade preserves existing records and does not auto-confirm legacy student programs; use the administrator assignment endpoint for those profiles.
 
 #### Authentication API
 
@@ -344,7 +354,7 @@ Example topic body using IDs from the catalogs:
 }
 ```
 
-Prerequisite levels are integers from 1 to 5, team capacity is at least 2, and required roles use the existing development-role enum. Duplicate prerequisites, roles, or interests and unknown catalog IDs return 422. `PUT` replaces all associations atomically; omitted lists become empty. The supervisor ID comes from the authenticated account. Payloads cannot change ownership or set allocation status. Students and administrators cannot write topics; a different supervisor receives 403. Archived topics cannot be edited, and allocated topics cannot be edited or archived (409). Repeated archiving is idempotent.
+Prerequisite levels are integers from 1 to 5, team capacity is from 1 to 3, and required roles use the existing development-role enum. Duplicate prerequisites, roles, or interests and unknown catalog IDs return 422. `PUT` replaces all associations atomically; omitted lists become empty. The supervisor ID comes from the authenticated account. Payloads cannot change ownership or set allocation status. Students and administrators cannot write topics; a different supervisor receives 403. Archived topics cannot be edited, and allocated topics cannot be edited or archived (409). Repeated archiving is idempotent.
 
 Catalog filters are `q` (literal keyword search in title/description), `supervisor_id`, `status` (default `AVAILABLE`), `skill_ids`, `required_roles`, and `interest_ids`. Repeat list parameters to require every supplied skill, role, or interest; filters combine with AND. Pagination uses `offset` and `limit` (default 20, maximum 100), ordered by topic ID. Archived and allocated topics remain readable by explicit status filter or detail URL.
 
@@ -358,7 +368,7 @@ All requests require a Bearer token. Team and invitation endpoints are student-o
 
 | Method and path | JSON body | Result |
 |---|---|---|
-| `POST /api/v1/teams` | `name`, optional `max_team_size` (default 3, minimum 2) | 201; team and leader's accepted membership created together. |
+| `POST /api/v1/teams` | `name`, optional `max_team_size` (default 3, range 1–3) | 201; team and leader's accepted membership created together. |
 | `GET /api/v1/teams/me` | — | Current team; 404 when unassigned. |
 | `GET /api/v1/teams/{id}` | — | Team settings and invitation/membership records, visible to its members. |
 | `PUT /api/v1/teams/{id}` | `name`, `max_team_size` | Replace settings while FORMING; capacity cannot be below the accepted roster. |

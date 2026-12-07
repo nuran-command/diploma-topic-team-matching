@@ -2,6 +2,7 @@ from pydantic import BaseModel, ConfigDict, Field, FiniteFloat, model_validator
 
 from app.models.enums import DevelopmentRole
 from app.schemas.catalogs import CatalogName, Identifier, InterestOut
+from app.schemas.programs import ProgramOut
 
 
 class ProfileSkillWrite(BaseModel):
@@ -36,6 +37,7 @@ class ProfileSkillOut(ProfileSkillWrite):
 
 
 class ProfilePublic(BaseModel):
+    program: ProgramOut | None = None
     user_id: int
     full_name: str
     primary_role: DevelopmentRole

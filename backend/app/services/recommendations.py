@@ -8,6 +8,7 @@ from app.schemas.recommendations import TeammateRecommendations, TopicRecommenda
 from app.services.matching import rank_teammates, rank_topics
 from app.services.profiles import profile_query, profile_views
 from app.services.topics import topic_query, topic_views
+from app.services.workflow import require_program, validate_team_program
 
 
 async def own_profile(session, user_id):
@@ -33,6 +34,7 @@ async def teammate_context(session, profile, public):
     if len(teams) != 1:
         raise HTTPException(status_code=409, detail="Conflicting team memberships must be resolved before matching")
     team = teams[0]
+    await validate_team_program(session, team)
     members = (await session.execute(select(TeamMember.profile_id, TeamMember.role_in_team).where(TeamMember.team_id == team.id, TeamMember.invitation_status == InvitationStatus.ACCEPTED))).all()
     member_roles = dict(members)
     ids = set(member_roles) | {team.leader_id}
@@ -46,10 +48,11 @@ async def teammate_context(session, profile, public):
 
 async def recommend_teammates(session, user_id, offset, limit):
     profile, public = await own_profile(session, user_id)
+    require_program(profile)
     team_id, context, roles = await teammate_context(session, profile, public)
     assigned = select(TeamMember.profile_id).where(TeamMember.invitation_status == InvitationStatus.ACCEPTED)
     leaders = select(Team.leader_id)
-    rows = (await session.execute(profile_query().where(StudentProfile.user_id != user_id, StudentProfile.id.not_in(assigned), StudentProfile.id.not_in(leaders)))).all()
+    rows = (await session.execute(profile_query().where(StudentProfile.user_id != user_id, StudentProfile.program_id == profile.program_id, StudentProfile.id.not_in(assigned), StudentProfile.id.not_in(leaders)))).all()
     candidates = await profile_views(session, rows)
     ranked = await run_in_threadpool(rank_teammates, context, roles, candidates)
     return TeammateRecommendations(items=ranked[offset:offset + limit], team_id=team_id, total=len(ranked), offset=offset, limit=limit)

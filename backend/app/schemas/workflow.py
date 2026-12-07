@@ -5,6 +5,7 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 from app.models.enums import ApplicationStatus, DevelopmentRole, InvitationStatus, TeamStatus
 from app.schemas.catalogs import Identifier
+from app.schemas.programs import ProgramOut
 
 TeamName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200, pattern=r"^[^\x00]*$")]
 WorkflowText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=20000, pattern=r"^[^\x00]*$")]
@@ -14,7 +15,7 @@ class TeamWrite(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     name: TeamName
-    max_team_size: int = Field(default=3, ge=2, le=2147483647, strict=True)
+    max_team_size: int = Field(default=3, ge=1, le=3, strict=True)
 
 
 class InvitationCreate(BaseModel):
@@ -42,6 +43,7 @@ class InvitationPage(BaseModel):
 
 
 class TeamOut(BaseModel):
+    program: ProgramOut | None = None
     id: int
     name: str
     leader_user_id: int

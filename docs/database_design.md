@@ -1,13 +1,14 @@
 # Database Design
 
-This document specifies the PostgreSQL model for FR-01 through FR-08. The [editable ER diagram](diagrams/database_er_diagram.mmd) and its [SVG export](diagrams/database_er_diagram.svg) describe the same schema. SQLAlchemy models and migrations implement the 14 tables and database constraints below. Authentication/RBAC, profiles, catalogs, supervisor-owned topics, quota updates, allocation statistics, matching, and team/application workflows are implemented.
+This document specifies the PostgreSQL model for FR-01 through FR-08. The [editable ER diagram](diagrams/database_er_diagram.mmd) and its [SVG export](diagrams/database_er_diagram.svg) describe the same schema. SQLAlchemy models and migrations implement the 15 tables and database constraints below. Authentication/RBAC, profiles, catalogs, supervisor-owned topics, quota updates, allocation statistics, matching, and team/application workflows are implemented.
 
 ## Entities and Relationships
 
 | Entity | Responsibility and keys |
 |---|---|
 | `USER` | Account, email, password hash, and access role. `id` is the primary key; email is unique ignoring case. |
-| `STUDENT_PROFILE` | Student identity, development role, optional GPA/bio/methodology preferences. `user_id` and `student_id` are each unique; `user_id` references `USER.id`. A user has zero or one student profile. |
+| `STUDY_PROGRAM` | Administrator-managed educational program with a unique uppercase code and name. |
+| `STUDENT_PROFILE` | Confirmed program (`program_id`, nullable for legacy/unconfirmed records), student identity, development role, optional GPA/bio/methodology preferences. `user_id` and `student_id` are each unique; `user_id` references `USER.id`. A user has zero or one student profile. |
 | `SUPERVISOR_PROFILE` | Supervisor quota. `user_id` is both the primary key and a foreign key to `USER.id`; `max_teams` limits approved teams, not topics or pending applications. A user has zero or one supervisor profile. |
 | `SKILL` | Shared technical-skill taxonomy with a unique name and a category. |
 | `STUDENT_SKILL` | Self-declared proficiency in a skill. `profile_id` references `STUDENT_PROFILE.id`; `skill_id` references `SKILL.id`. Each profile/skill pair is unique. |
@@ -41,7 +42,7 @@ Diagram fields are required unless stated otherwise. GPA, biography, and methodo
 | `TOPIC_PREREQUISITE` | Unique `(topic_id, skill_id)`; `CHECK (min_proficiency BETWEEN 1 AND 5)`. |
 | `STUDENT_INTEREST`, `TOPIC_INTEREST` | Composite primary keys reject duplicate selections; foreign keys reject unknown catalogs or owners. |
 | `TOPIC_ROLE` | Composite primary key rejects duplicate desired roles; values come from the development-role vocabulary. |
-| `TOPIC`, `TEAM` | `CHECK (max_team_size >= 2)` and nonempty title/name; allowed status values. A default maximum of 3 supports the expected 2–3-person teams without hard-coding 3 as a permanent upper bound. |
+| `TOPIC`, `TEAM` | `CHECK (max_team_size BETWEEN 1 AND 3)` and nonempty title/name; allowed status values. Default capacity is 3; a solo student is a valid team. |
 | `TEAM_MEMBER` | Unique `(team_id, profile_id)`; partial unique index on `profile_id` where `invitation_status = 'ACCEPTED'`; allowed invitation and development-role values. |
 | `APPLICATION` | Partial unique index on `(team_id, topic_id)` where status is `PENDING` or `APPROVED`; a partial unique index on `team_id` where status is `PENDING`; separate partial unique indexes on `team_id` and `topic_id` where status is `APPROVED`. Justification is nonempty. A rejection requires nonempty feedback. |
 | `APPLICATION` timestamps | `PENDING` requires no decision time; `APPROVED` and `REJECTED` require `decided_at >= submitted_at`. |
@@ -56,7 +57,7 @@ Foreign keys and row-level checks cannot count accepted team members or compare 
 
 | Operation | Lock order and required checks |
 |---|---|
-| Create team | Lock the leader's `STUDENT_PROFILE` row; verify no accepted membership. Insert the team and its leader's `ACCEPTED` membership in one transaction. |
+| Create team | Lock the leader's `STUDENT_PROFILE` row; verify a confirmed program and no accepted membership. Insert the team and its leader's `ACCEPTED` membership in one transaction. |
 | Send or accept invitation | Lock the invited student's profile, then `TEAM`, then the existing `TEAM_MEMBER` invitation if present. Sending verifies that the sender is the team leader and the team is `FORMING`. Acceptance verifies the recipient, `INVITED` status, a `FORMING` team, no existing membership, and available team capacity. |
 | Decline invitation | Lock the recipient's profile, then team, then invitation. Verify the recipient and `INVITED` status before setting `DECLINED`. |
 | Submit application | Lock `TEAM`, then `TOPIC`. Verify the caller is the accepted leader, the team is `FORMING`, the topic is `AVAILABLE`, and the accepted roster is nonempty and within both maximum sizes. Insert a `PENDING` application and set the team to `LOCKED` atomically. |
@@ -75,6 +76,16 @@ Quota counts are derived from `APPROVED` applications joined to topics through `
 Archived topics reject new applications and approval; existing pending applications remain available to their supervisor for rejection with feedback. An allocated topic cannot be archived or reopened in the initial workflow. Changing an approved allocation later requires an explicit administrative workflow that takes the supervisor lock and updates all affected records atomically.
 
 No state change is committed after a failed capacity, quota, ownership, or status check. A repeated acceptance or approval cannot create another membership or allocation. API conflict and retry behavior follows the [sequence design notes](diagrams/README.md#failures-and-retries).
+
+## Confirmed Study Programs
+
+Migration 0003 adds `STUDY_PROGRAM(id, code, name)` and nullable `STUDENT_PROFILE.program_id` with a restrictive foreign key and lookup index. Codes are trimmed uppercase strings and unique; names are nonempty. Only department administrators assign programs. Student profile writes cannot modify the field. A team's program is derived from its leader instead of duplicating it in another database column.
+
+Creation requires the leader's confirmed program. Sending/accepting invitations checks the recipient against that program and verifies that the existing accepted roster is consistent. Submission and approval revalidate all accepted profiles, including the leader, and the 1–3 size bound. Recommendation queries filter out other and unconfirmed programs before scoring. Pending invitations neither confirm a program nor reserve membership.
+
+Program assignment locks the administrator account for a current-role check, then the target profile, then affected teams in ascending ID order. This shares the profile → team order with acceptance. Changing a confirmed accepted member's program returns 409; first-time confirmation of legacy null values is allowed only if it agrees with every known member/leader program. Remaining null values block further membership/allocation until confirmed. Program identifiers remain stable when administrators rename catalog labels.
+
+The migration preserves existing profiles with null programs; it does not infer educational affiliation. Existing limits or accepted rosters above three abort the migration before schema changes rather than silently shrinking teams. The demo seed assigns sample SE/CS/IT programs only when creating fresh fictional data. Existing demo profiles can be confirmed through the admin endpoint after migration.
 
 ## Referential Integrity and Deletion
 

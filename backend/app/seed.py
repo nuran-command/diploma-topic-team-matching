@@ -6,9 +6,9 @@ from sqlalchemy import func, select, text
 from starlette.concurrency import run_in_threadpool
 
 from app.core.default_catalogs import DEFAULT_INTERESTS, DEFAULT_SKILLS
-from app.core.demo_data import DEMO_ADMIN, DEMO_DOMAIN, DEMO_PASSWORDS, DEMO_STUDENTS, DEMO_SUPERVISORS, DEMO_TOPICS
+from app.core.demo_data import DEMO_ADMIN, DEMO_DOMAIN, DEMO_PASSWORDS, DEMO_PROGRAMS, DEMO_STUDENT_PROGRAMS, DEMO_STUDENTS, DEMO_SUPERVISORS, DEMO_TOPICS
 from app.core.security import hash_password
-from app.models import Application, Interest, Skill, StudentInterest, StudentProfile, StudentSkill, SupervisorProfile, Team, TeamMember, Topic, TopicInterest, TopicPrerequisite, TopicRole, User
+from app.models import Application, Interest, Skill, StudentInterest, StudentProfile, StudentSkill, StudyProgram, SupervisorProfile, Team, TeamMember, Topic, TopicInterest, TopicPrerequisite, TopicRole, User
 from app.models.enums import DevelopmentRole, InvitationStatus, TeamStatus, UserRole
 from app.services.catalogs import lock_catalogs
 from app.services.roles import lock_role_management
@@ -45,6 +45,12 @@ async def seed_demo(session):
         if existing:
             raise RuntimeError("Demo seed requires an empty user database; use a separate demo Compose project or disable DEMO_SEED_ENABLED")
         skills, interests = await demo_catalogs(session)
+        programs = {item.code: item for item in await session.scalars(select(StudyProgram))}
+        for code, name in DEMO_PROGRAMS:
+            if code not in programs:
+                programs[code] = StudyProgram(code=code, name=name)
+                session.add(programs[code])
+        await session.flush()
         users = {}
         for login, name, role in accounts:
             password_hash = await run_in_threadpool(hash_password, DEMO_PASSWORDS[role])
@@ -54,7 +60,7 @@ async def seed_demo(session):
         session.add_all(SupervisorProfile(user_id=users[login].id, max_teams=quota) for login, name, quota in DEMO_SUPERVISORS)
         profiles = []
         for index, (login, name, role, levels, domains) in enumerate(DEMO_STUDENTS):
-            profile = StudentProfile(user_id=users[login].id, student_id=f"DEMO-2026-{index + 1:03d}", primary_role=role, bio=f"Demo software engineering student interested in {', '.join(domains)}.", preferred_methodologies="Agile, iterative prototyping")
+            profile = StudentProfile(user_id=users[login].id, student_id=f"DEMO-2026-{index + 1:03d}", program_id=programs[DEMO_STUDENT_PROGRAMS[index]].id, primary_role=role, bio=f"Demo student interested in {', '.join(domains)}.", preferred_methodologies="Agile, iterative prototyping")
             profiles.append(profile)
             session.add(profile)
         await session.flush()

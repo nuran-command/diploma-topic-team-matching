@@ -7,7 +7,7 @@ from app.models import Application, StudentProfile, SupervisorProfile, Team, Tea
 from app.models.enums import ApplicationStatus, InvitationStatus, TeamStatus, TopicStatus, UserRole
 from app.schemas.workflow import ApplicationOut, ApplicationPage
 from app.services.teams import require_forming
-from app.services.workflow import accessible_teams, locked_team, require_leader, student_profile, workflow_transaction
+from app.services.workflow import accessible_teams, locked_team, require_leader, student_profile, validate_team_program, workflow_transaction
 
 
 def application_query():
@@ -53,6 +53,7 @@ async def locked_topic(session, topic_id):
 
 
 async def validate_roster(session, team, topic):
+    await validate_team_program(session, team)
     rows = (await session.execute(select(TeamMember.profile_id, User.role).join(StudentProfile, StudentProfile.id == TeamMember.profile_id).join(User, User.id == StudentProfile.user_id).where(TeamMember.team_id == team.id, TeamMember.invitation_status == InvitationStatus.ACCEPTED))).all()
     if not rows or team.leader_id not in {row.profile_id for row in rows} or any(row.role != UserRole.STUDENT for row in rows):
         raise HTTPException(status_code=409, detail="Team requires a valid accepted student roster including its leader")

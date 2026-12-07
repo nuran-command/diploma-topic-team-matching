@@ -14,6 +14,13 @@ erDiagram
         datetime created_at
     }
 
+    STUDY_PROGRAM o|--o{ STUDENT_PROFILE : confirms
+    STUDY_PROGRAM {
+        int id PK
+        string code UK "Uppercase program code"
+        string name
+    }
+
     STUDENT_PROFILE ||--o{ STUDENT_SKILL : possesses
     STUDENT_PROFILE ||--o{ TEAM_MEMBER : participates
     STUDENT_PROFILE ||--o{ STUDENT_INTEREST : declares
@@ -22,6 +29,7 @@ erDiagram
         int id PK
         int user_id FK, UK
         string student_id UK
+        int program_id FK "Nullable until admin confirmation"
         string primary_role "Development role"
         float gpa
         string bio
@@ -57,7 +65,7 @@ erDiagram
         string title
         string description
         text expected_deliverables
-        int max_team_size
+        int max_team_size "1 to 3"
         string status "AVAILABLE | ALLOCATED | ARCHIVED"
     }
 
@@ -98,7 +106,7 @@ erDiagram
         int id PK
         string name
         int leader_id FK "STUDENT_PROFILE.id"
-        int max_team_size
+        int max_team_size "1 to 3"
         string status "FORMING | LOCKED | APPROVED"
         datetime created_at
     }

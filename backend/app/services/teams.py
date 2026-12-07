@@ -4,7 +4,7 @@ from sqlalchemy import func, select
 from app.models import Team, TeamMember
 from app.models.enums import InvitationStatus, TeamStatus
 from app.schemas.workflow import InvitationPage
-from app.services.workflow import accepted_count, accessible_teams, has_membership, invitation_query, invitation_view, locked_team, require_leader, student_profile, team_view, workflow_transaction
+from app.services.workflow import accepted_count, accessible_teams, has_membership, invitation_query, invitation_view, locked_team, require_leader, require_program, student_profile, team_view, validate_team_program, workflow_transaction
 
 
 def require_forming(team):
@@ -15,6 +15,7 @@ def require_forming(team):
 @workflow_transaction
 async def create_team(session, user_id, data):
     profile = await student_profile(session, user_id, lock=True)
+    require_program(profile)
     if await has_membership(session, profile.id):
         raise HTTPException(status_code=409, detail="Student already belongs to a team")
     team = Team(leader_id=profile.id, **data.model_dump())
@@ -46,6 +47,7 @@ async def update_team(session, user_id, team_id, data):
     team = await locked_team(session, team_id)
     await require_leader(session, team, profile.id)
     require_forming(team)
+    await validate_team_program(session, team)
     if data.max_team_size < await accepted_count(session, team.id):
         raise HTTPException(status_code=409, detail="Team size cannot be below the accepted roster size")
     team.name = data.name
@@ -61,6 +63,9 @@ async def send_invitation(session, user_id, team_id, data):
     team = await locked_team(session, team_id)
     await require_leader(session, team, actor.id)
     require_forming(team)
+    program_id = await validate_team_program(session, team)
+    if require_program(recipient) != program_id:
+        raise HTTPException(status_code=409, detail="Invitations require students from the same study program")
     if await has_membership(session, recipient.id):
         raise HTTPException(status_code=409, detail="Student already belongs to a team")
     existing = await session.scalar(select(TeamMember).where(TeamMember.team_id == team.id, TeamMember.profile_id == recipient.id).with_for_update())
@@ -96,6 +101,9 @@ async def decide_invitation(session, user_id, invitation_id, accept):
         raise HTTPException(status_code=409, detail="Invitation has already been decided")
     if accept:
         require_forming(team)
+        program_id = await validate_team_program(session, team)
+        if require_program(profile) != program_id:
+            raise HTTPException(status_code=409, detail="Team and student study programs do not match")
         if await has_membership(session, profile.id):
             raise HTTPException(status_code=409, detail="Student already belongs to a team")
         if await accepted_count(session, team.id) >= team.max_team_size:

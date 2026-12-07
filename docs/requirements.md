@@ -26,6 +26,7 @@ The identifiers below follow the README and project report. These requirements d
 - **Acceptance:** Valid credentials issue a JWT; invalid credentials are rejected. Missing or invalid tokens return HTTP 401 on protected routes, and authenticated users without permission receive HTTP 403.
 
 ### FR-02: Student Profile & Skill Inventory
+- A department administrator confirms each student's educational program from an approved roster. Students cannot change that field through their own profile API.
 - Students shall define and update their technical profile including primary role (Frontend, Backend, Fullstack, ML/Data, Mobile), secondary skills, and proficiency ratings (1–5).
 - Students shall specify academic interests, research tracks, and preferred development methodologies.
 - System shall maintain a standardized taxonomy of software engineering and data science skills.
@@ -42,15 +43,18 @@ The identifiers below follow the README and project report. These requirements d
 - **Acceptance:** Recommendations are ordered by descending score and include the explanation defined in NFR-04. Identical inputs and scoring parameters produce identical rankings, including a stable order for tied scores; empty skill vectors do not cause a calculation error.
 
 ### FR-05: Complementary Teammate Matching
+- Candidates must have the requesting student's confirmed study program; unconfirmed programs cannot receive teammate recommendations.
 - The engine shall recommend complementary teammates to unassigned students, prioritizing missing Frontend, Backend, and ML/Data roles while considering shared interests and skill redundancy.
 - **Acceptance:** Recommendations exclude the requesting student and students already assigned to a team. For otherwise equal candidates, a candidate covering a missing role ranks above one duplicating an existing role; each result includes the explanation defined in NFR-04.
 
 ### FR-06: Team Assembly & Opt-In Workflow
+- Accepted teams contain 1–3 students from the same confirmed educational program. A solo student is a valid team. Pending invitations do not count toward this size.
 - Students shall be able to initiate teams, send direct invitations to peers, and accept or decline invitations.
 - Pending invitations shall not count as accepted team members or reserve a team position.
 - **Acceptance:** Only the invited student can accept or decline an invitation. Acceptance cannot exceed team capacity or create membership in multiple teams, including when requests are processed concurrently.
 
 ### FR-07: Topic Application & Approval Pipeline
+- Submission and approval revalidate that the accepted roster contains 1–3 students from the leader's confirmed program and fits the topic's current capacity.
 - Assembled teams shall submit formal applications to an available topic along with project justification.
 - The topic's supervisor shall approve or reject team applications, with rejections providing constructive textual feedback.
 - Topics with approved applications shall transition to `ALLOCATED` status.

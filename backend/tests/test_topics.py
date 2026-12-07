@@ -124,7 +124,7 @@ async def test_prerequisite_proficiency_validation(client, actors, topic_data, l
 @pytest.mark.asyncio
 @pytest.mark.parametrize("changes", [
     {"title": " "}, {"title": "x" * 301}, {"description": ""}, {"expected_deliverables": " "},
-    {"description": "Invalid\x00text"}, {"max_team_size": 1}, {"max_team_size": True},
+    {"description": "Invalid\x00text"}, {"max_team_size": 0}, {"max_team_size": 4}, {"max_team_size": True},
     {"required_roles": ["UNKNOWN"]}, {"required_roles": ["BACKEND", "BACKEND"]},
     {"supervisor_id": 1}, {"status": "ALLOCATED"}, {"interest_ids": [2147483647]},
     {"prerequisites": [{"skill_id": 2147483647, "min_proficiency": 3}]},

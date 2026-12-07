@@ -4,9 +4,10 @@ from fastapi import HTTPException
 from sqlalchemy import func, or_, select
 from sqlalchemy.exc import DBAPIError, IntegrityError
 
-from app.models import StudentProfile, Team, TeamMember, User
+from app.models import StudentProfile, StudyProgram, Team, TeamMember, User
 from app.models.enums import InvitationStatus, UserRole
 from app.schemas.workflow import InvitationOut, TeamOut
+from app.schemas.programs import ProgramOut
 
 
 def workflow_transaction(operation):
@@ -59,6 +60,27 @@ async def accepted_count(session, team_id):
     return await session.scalar(select(func.count()).select_from(TeamMember).where(TeamMember.team_id == team_id, TeamMember.invitation_status == InvitationStatus.ACCEPTED))
 
 
+def require_program(profile):
+    if profile.program_id is None:
+        raise HTTPException(status_code=409, detail="Department administrator must confirm the student's study program")
+    return profile.program_id
+
+
+async def team_program_id(session, team):
+    value = await session.scalar(select(StudentProfile.program_id).where(StudentProfile.id == team.leader_id))
+    if value is None:
+        raise HTTPException(status_code=409, detail="Department administrator must confirm the team leader's study program")
+    return value
+
+
+async def validate_team_program(session, team):
+    program_id = await team_program_id(session, team)
+    programs = list(await session.scalars(select(StudentProfile.program_id).join(TeamMember, TeamMember.profile_id == StudentProfile.id).where(TeamMember.team_id == team.id, TeamMember.invitation_status == InvitationStatus.ACCEPTED)))
+    if not 1 <= len(programs) <= min(team.max_team_size, 3) or any(value != program_id for value in programs):
+        raise HTTPException(status_code=409, detail="Team requires one to three accepted students from the same confirmed study program")
+    return program_id
+
+
 def accessible_teams(profile_id):
     membership = select(TeamMember.team_id).where(TeamMember.profile_id == profile_id, TeamMember.invitation_status == InvitationStatus.ACCEPTED)
     return select(Team.id).where(or_(Team.leader_id == profile_id, Team.id.in_(membership)))
@@ -78,5 +100,6 @@ async def team_view(session, team_id):
     if row is None:
         raise HTTPException(status_code=404, detail="Team not found")
     team, leader_user_id = row
+    program = await session.scalar(select(StudyProgram).join(StudentProfile, StudentProfile.program_id == StudyProgram.id).where(StudentProfile.id == team.leader_id))
     members = (await session.execute(invitation_query().where(TeamMember.team_id == team.id).order_by(TeamMember.id))).mappings()
-    return TeamOut(id=team.id, name=team.name, leader_user_id=leader_user_id, max_team_size=team.max_team_size, status=team.status, created_at=team.created_at, members=[InvitationOut(**member) for member in members])
+    return TeamOut(id=team.id, name=team.name, leader_user_id=leader_user_id, max_team_size=team.max_team_size, status=team.status, created_at=team.created_at, members=[InvitationOut(**member) for member in members], program=ProgramOut.model_validate(program) if program else None)

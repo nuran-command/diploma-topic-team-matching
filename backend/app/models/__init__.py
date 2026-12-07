@@ -6,6 +6,7 @@ from app.models.entities import (
     StudentInterest,
     StudentProfile,
     StudentSkill,
+    StudyProgram,
     SupervisorProfile,
     Team,
     TeamMember,
@@ -19,5 +20,5 @@ from app.models.entities import (
 __all__ = [
     "Application", "Base", "Interest", "Skill", "StudentInterest", "StudentProfile",
     "StudentSkill", "SupervisorProfile", "Team", "TeamMember", "Topic", "TopicInterest",
-    "TopicPrerequisite", "TopicRole", "User",
+    "TopicPrerequisite", "TopicRole", "User", "StudyProgram",
 ]

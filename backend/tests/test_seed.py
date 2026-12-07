@@ -5,7 +5,7 @@ from sqlalchemy import func, select
 
 from app.core.demo_data import DEMO_DOMAIN, DEMO_PASSWORDS, DEMO_STUDENTS, DEMO_SUPERVISORS
 from app.core.security import verify_password
-from app.models import Application, Interest, Skill, StudentProfile, SupervisorProfile, Team, TeamMember, Topic, User
+from app.models import Application, Interest, Skill, StudentProfile, StudyProgram, SupervisorProfile, Team, TeamMember, Topic, User
 from app.models.enums import ApplicationStatus, InvitationStatus, TeamStatus, TopicStatus, UserRole
 from app.seed import seed_demo
 from app.services.applications import decide_application
@@ -28,6 +28,7 @@ async def test_demo_dataset_login_and_idempotence(client, session):
     assert len(set(hashes)) == 14
     assert set(await session.scalars(select(StudentProfile.primary_role))) == {item[2] for item in DEMO_STUDENTS}
     assert sorted(await session.scalars(select(SupervisorProfile.max_teams))) == [1, 2, 3]
+    assert set(await session.scalars(select(StudyProgram.code).join(StudentProfile, StudentProfile.program_id == StudyProgram.id))) == {"SE", "CS", "IT"}
     for user in users:
         assert verify_password(DEMO_PASSWORDS[user.role], user.hashed_password)
         response = await client.post("/api/v1/auth/login", json={"email": user.email, "password": DEMO_PASSWORDS[user.role]})

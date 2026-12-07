@@ -22,7 +22,7 @@ class TopicWrite(BaseModel):
     title: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=300, pattern=r"^[^\x00]+$")]
     description: TopicText
     expected_deliverables: TopicText
-    max_team_size: int = Field(default=3, ge=2, le=2147483647, strict=True)
+    max_team_size: int = Field(default=3, ge=1, le=3, strict=True)
     prerequisites: list[PrerequisiteWrite] = Field(default_factory=list, max_length=256)
     required_roles: list[DevelopmentRole] = Field(default_factory=list, max_length=5)
     interest_ids: list[Identifier] = Field(default_factory=list, max_length=128)
