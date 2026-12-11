@@ -1,9 +1,11 @@
 # Literature Review & Comparative Analysis
 
+Working draft: the supplied 2026 Software Engineering methodology requires IEEE references and at least 20 actually used, verified sources. This file currently contains nine APA-style entries. Verify every publication summary, sample size and claimed finding against the primary text before using it in the final thesis; finding a DOI is not a complete validation. See the [predefence readiness review](predefence_readiness.md) for the report/documentation gaps.
+
 > **Academic Context:** Astana IT University | School of Software Engineering  
 > **Degree Program:** 3-Year Accelerated Bachelor Degree  
 > **Project:** Development of an Intelligent Web System for Selecting Diploma Project Topic and Forming Students Teams  
-> **Authors:** Nurdan Zhanabayev (SE-2402), Yerasyl Gaziz (SE-2411)  
+> **Authors:** Nurdan Zhanabaev (SE-2402), Yerasyl Gaziz (SE-2411)
 > **Supervisor:** Nurtas K. Nadirov  
 
 ---
@@ -55,7 +57,7 @@ Existing solutions in the academic domain generally address **isolated segments*
 | :--- | :---: | :---: | :---: | :---: |
 | **Diploma Topic Proposal Catalog** | ❌ No | ⚠️ Static list only | ❌ No | ✅ Full Lifecycle Management |
 | **Supervisor Capacity & Quota Balancing** | ❌ No | ⚠️ Simple cap | ❌ No | ✅ Dynamic Quota Enforcement |
-| **Granular Skill & Role Profiling** | ⚠️ Survey-based | ❌ No | ⚠️ Basic bio tags | ✅ Verified Skill/Role Matrix |
+| **Granular Skill & Role Profiling** | ⚠️ Survey-based | ❌ No | ⚠️ Basic bio tags | ✅ Self-declared skill levels and roles |
 | **Vector / Multi-Criteria Topic Recommendation** | ❌ No | ❌ No | ❌ No | ✅ Cosine Similarity + Filters |
 | **Complementary Team Formation Engine** | ✅ Yes (Heuristic) | ❌ No | ❌ No | ✅ Role-Balanced Optimizer |
 | **Student Invitation & Opt-In Workflow** | ❌ Forced by instructor | ⚠️ Student self-select | ⚠️ Chat-based | ✅ Mutual Opt-In Invitations |

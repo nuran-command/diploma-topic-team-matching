@@ -7,7 +7,7 @@ flowchart TB
     subgraph Compose["Local Docker Compose host"]
         subgraph Network["Default Compose network"]
             Frontend["frontend: Nginx<br/>Static React build<br/>Host 5173 to container 80"]
-            Backend["backend: Uvicorn and FastAPI<br/>Host 8000 to container 8000"]
+            Backend["backend: Uvicorn and FastAPI<br/>Alembic and optional seed before API<br/>Host 8000 to container 8000"]
             Database[("db: PostgreSQL 16<br/>Host 5432 to container 5432")]
         end
         Volume[("postgres_data<br/>Persistent database storage")]
@@ -15,7 +15,7 @@ flowchart TB
 
     Browser -->|HTTP: localhost:5173, HTML and assets| Frontend
     Browser -->|HTTP: localhost:8000, REST JSON| Backend
-    Backend -.->|Planned SQLAlchemy async connection: db:5432| Database
+    Backend -->|SQLAlchemy async connection: db:5432| Database
     Database -->|/var/lib/postgresql/data| Volume
     Database -.->|Healthy before backend starts| Backend
-    Backend -.->|Service started before frontend| Frontend
+    Backend -.->|Healthy before frontend starts| Frontend

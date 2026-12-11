@@ -25,7 +25,7 @@
 
 ## 2. Team Members & Supervisor
 - **Team Members:**
-  - **Nurdan Zhanabayev** (Group: SE-2402) – *Backend Developer & System Architect*: System Architecture, Relational Database Modeling, API Development, Matching & Clustering Module Implementation, Containerization.
+  - **Nurdan Zhanabaev** (Group: SE-2402) – *Backend Developer & System Architect*: System Architecture, Relational Database Modeling, API Development, Explainable Matching, Containerization and Backend Verification.
   - **Yerasyl Gaziz** (Group: SE-2411) – *Frontend Developer & UI/UX*: UI/UX Prototyping, Client-Side Implementation (React), API Client Integration, Responsive Layouts, Client Validation & Usability Testing.
 - **Supervisor:** Nurtas K. Nadirov
 
@@ -116,6 +116,7 @@ Visual diagrams:
 - [Database ER Diagram (.mmd)](docs/diagrams/database_er_diagram.mmd)
 - [Readable Database ER Diagram (.svg)](docs/diagrams/database_er_diagram.svg)
 - [Database constraints and transaction design](docs/database_design.md)
+- [Predefence readiness and report alignment review](docs/predefence_readiness.md)
 
 ---
 
@@ -442,67 +443,63 @@ npm run build
 
 ---
 
-## 8. Repository Structure (Step 4: Organize the Repository)
+## 8. Repository Structure
 
-The repository is strictly organized into five functional pillars:
+Representative tracked structure (frontend subfolders will grow during interface implementation):
 
 ```text
 .
-├── docker-compose.yml              <-- [Configuration] Full-stack multi-container orchestration
-├── .env.example                    <-- [Configuration] Environment variables template
-├── LICENSE                         <-- Open source license
-├── README.md                       <-- Main entrypoint, setup & testing documentation
-│
-├── backend/                        <-- [Source Code & Tests] Server-side application
-│   ├── app/                        <-- Application code organized by component
-│   │   ├── api/                    <-- REST API routes (Auth, Topics, Teams, Matching)
-│   │   ├── core/                   <-- Configuration, app settings, and security
-│   │   │   ├── config.py
-│   │   │   └── __init__.py
-│   │   ├── models/                 <-- SQLAlchemy database models & schemas
+├── docker-compose.yml
+├── .env.example
+├── LICENSE
+├── README.md
+├── backend/
+│   ├── app/
+│   │   ├── api/
+│   │   ├── core/
+│   │   ├── models/
 │   │   │   ├── base.py
-│   │   │   └── __init__.py
-│   │   ├── schemas/                <-- Pydantic data validation schemas & DTOs
-│   │   ├── services/               <-- Matching algorithms & business logic
-│   │   ├── __init__.py
-│   │   └── main.py                 <-- FastAPI application entrypoint
-│   ├── tests/                      <-- [Tests] Automated test suite
-│   │   ├── __init__.py
-│   │   └── test_main.py            <-- API endpoint and health check tests
-│   ├── .dockerignore               <-- [Configuration]
-│   ├── Dockerfile                  <-- [Configuration] Backend container specification
-│   └── requirements.txt            <-- [Configuration] Python dependency definitions
-│
-├── frontend/                       <-- [Source Code] Client-side web application
-│   ├── src/                        <-- Frontend source code organized by component
-│   │   ├── components/             <-- Reusable UI components
-│   │   ├── services/               <-- API client abstraction
-│   │   ├── App.jsx                 <-- Root React application view
-│   │   └── main.jsx                <-- React DOM entrypoint
-│   ├── index.html                  <-- HTML template
-│   ├── vite.config.js              <-- Vite build configuration
-│   ├── .dockerignore               <-- [Configuration]
-│   ├── Dockerfile                  <-- [Configuration] Multi-stage Nginx build specification
-│   └── package.json                <-- [Configuration] Node dependencies and scripts
-│
-└── docs/                           <-- [Documentation & Diagrams] Academic & technical deliverables
-    ├── Diploma_Project_Proposal_and_Report_with_Survey.docx <-- Formal Proposal & Survey Report
-    ├── diploma-report1.docx        <-- Milestone report
-    ├── literature_review.md        <-- 9-Paper Literature Matrix & Comparative Analysis
-    ├── requirements.md             <-- Functional (FR) & Non-Functional (NFR) Requirements
-    ├── architecture_decisions.md   <-- Architecture Decision Records (ADRs)
-    └── diagrams/                   <-- [Diagrams] Architecture & database diagrams
-        ├── system_architecture.mmd <-- Editable Mermaid source
-        ├── system_architecture.svg <-- Readable vector export
-        ├── database_er_diagram.mmd <-- Editable Mermaid ER source
-        └── database_er_diagram.svg <-- Readable vector export
+│   │   │   ├── entities.py
+│   │   │   └── enums.py
+│   │   ├── schemas/
+│   │   ├── services/
+│   │   ├── bootstrap_admin.py
+│   │   ├── seed.py
+│   │   └── main.py
+│   ├── alembic/versions/
+│   ├── tests/
+│   ├── Dockerfile
+│   ├── requirements.txt
+│   └── requirements.lock
+├── frontend/
+│   ├── src/
+│   │   ├── App.jsx
+│   │   └── main.jsx
+│   ├── Dockerfile
+│   └── package.json
+├── design/
+│   ├── index.html
+│   ├── tokens.json
+│   └── screens/
+└── docs/
+    ├── Diploma_Project_Proposal_and_Report_with_Survey.docx
+    ├── diploma-report1.docx
+    ├── requirements.md
+    ├── architecture_decisions.md
+    ├── database_design.md
+    ├── matching-spec.md
+    ├── verification_matrix.md
+    ├── predefence_readiness.md
+    ├── backend_roadmap.md
+    ├── literature_review.md
+    └── diagrams/  (editable .mmd sources and .svg exports)
 ```
 
-### Mapping to Required Repository Pillars:
-1. **Source Code:** Application code organized by component in `backend/app/` (FastAPI core, models, api, services) and `frontend/src/` (React views, components, services).
+### Repository Pillars
+1. **Source Code:** Application code organized by component in `backend/app/` (FastAPI core, models, api, services) and `frontend/src/` (current React entrypoints; interface integration remains open).
 2. **Documentation:** Academic and system documentation in `docs/` (`Diploma_Project_Proposal_and_Report_with_Survey.docx`, `literature_review.md`, `requirements.md`, `architecture_decisions.md`).
 3. **Diagrams:** System and database diagrams in `docs/diagrams/` with both editable source files (`.mmd`) and readable vector exports (`.svg`).
-4. **Tests:** Automated tests in `backend/tests/` (`test_main.py` using `pytest` and `httpx/TestClient`) with automated pass assertions.
+4. **Tests:** Automated `pytest` checks in `backend/tests/` cover mathematical scoring, PostgreSQL/API integration, authorization, concurrency and demo data.
 5. **Configuration:** Dependency specifications (`requirements.txt`, `package.json`), environment templates (`.env.example`), and container manifests (`docker-compose.yml`, `backend/Dockerfile`, `frontend/Dockerfile`).
 
 ---
