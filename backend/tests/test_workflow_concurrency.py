@@ -7,7 +7,7 @@ from sqlalchemy import func, select, text
 
 from app.core.database import get_session
 from app.main import app
-from app.models import Application, StudentProfile, SupervisorProfile, Team, TeamMember, Topic, User
+from app.models import Application, Interest, StudentProfile, SupervisorInterest, SupervisorProfile, Team, TeamMember, Topic, User
 from app.models.enums import ApplicationStatus, InvitationStatus, TeamStatus, TopicStatus, UserRole
 from tests.helpers import authorization
 from tests.workflow_helpers import create, invite, submit, workflow_cohort
@@ -192,3 +192,23 @@ async def test_program_assignment_serializes_with_acceptance(concurrent_workflow
             assert profile.program_id == program_id and invitation.invitation_status == InvitationStatus.INVITED
         else:
             assert profile.program_id != program_id and invitation.invitation_status == InvitationStatus.ACCEPTED
+
+
+@pytest.mark.asyncio
+async def test_public_profile_edit_preserves_concurrent_quota_change(concurrent_workflow):
+    client, data, sessions = concurrent_workflow
+    async with sessions() as session:
+        interest = Interest(name="Software Engineering")
+        session.add(interest)
+        await session.commit()
+        interest_id = interest.id
+    supervisor_id = data["supervisors"][0]
+    responses = await compete(sessions, select(SupervisorProfile).where(SupervisorProfile.user_id == supervisor_id), [
+        lambda: client.put("/api/v1/supervisors/me", json={"bio": "Updated research profile", "interest_ids": [interest_id]}, headers=data["supervisor_headers"][0]),
+        lambda: client.put(f"/api/v1/admin/supervisors/{supervisor_id}/quota", json={"max_teams": 2}, headers=data["admin_headers"]),
+    ])
+    assert [response.status_code for response in responses] == [200, 200]
+    async with sessions() as session:
+        profile = await session.get(SupervisorProfile, supervisor_id)
+        assert profile.max_teams == 2 and profile.bio == "Updated research profile"
+        assert await session.scalar(select(SupervisorInterest.interest_id).where(SupervisorInterest.supervisor_id == supervisor_id)) == interest_id

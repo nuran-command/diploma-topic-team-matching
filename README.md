@@ -260,6 +260,14 @@ An administrator can correct an unassigned student's program, but cannot change 
 
 Fresh demo data includes sample SE, CS and IT programs (example labels, not an authoritative AITU registry). Both demo teams and the outstanding invitation remain within one program. Rerunning seed after an upgrade preserves existing records and does not auto-confirm legacy student programs; use the administrator assignment endpoint for those profiles.
 
+#### Supervisor Directory and Public Profiles
+
+Authenticated students and staff can use `GET /api/v1/supervisors` and `GET /api/v1/supervisors/{user_id}` to read a supervisor's name, department, biography, research interests, available-topic count and current quota snapshot. The directory accepts `q` (literal name/department search), repeated `interest_ids` (AND), `has_capacity`, `offset` and `limit` (default 20, maximum 100), ordered by supervisor user ID. Public responses exclude emails, password hashes and pending-application counts. Here public means visible to authenticated users.
+
+Only supervisors can `GET/PUT /api/v1/supervisors/me`. A write replaces `department`, `bio` and `interest_ids`; omitted text fields become null and omitted interests become empty. Text is trimmed; blank text becomes null. Duplicate/unknown interests, oversized text, and attempts to change ownership, role or quota return 422. Department administrators retain exclusive quota management. Profile edits and quota edits share the supervisor-row lock to avoid overwriting concurrent changes.
+
+To choose a supervisor's topic, first read their card, then call the existing `GET /api/v1/topics?supervisor_id={user_id}`. An accepted team leader submits a topic application; that topic's supervisor approves or rejects it through the existing workflow. Viewing or choosing a card does not reserve a topic or bypass quotas. Fresh demo data includes supervisor biographies/departments/interests; existing demo records are preserved and can be edited through `/supervisors/me` after migration 0004.
+
 #### Authentication API
 
 | Method and path | Request | Result |

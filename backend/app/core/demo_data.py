@@ -14,6 +14,11 @@ DEMO_SUPERVISORS = (
     ("demo.supervisor.data", "Dias Omarov", 3),
     ("demo.supervisor.systems", "Madina Beketova", 1),
 )
+DEMO_SUPERVISOR_PROFILES = (
+    ("Software Engineering", "Supervises accessible web systems, API design and explainable student project matching.", ("Web Systems", "Software Engineering", "Educational Technology")),
+    ("Data Science", "Supervises reproducible learning analytics and interpretable machine learning research prototypes.", ("Data Science", "Artificial Intelligence", "Educational Technology")),
+    ("Computer Systems", "Supervises secure distributed services, sensor monitoring and mobile data dashboards.", ("Cybersecurity", "Internet of Things", "Software Engineering")),
+)
 DEMO_STUDENTS = (
     ("demo.student.backend", "Arman Ilyasov", DevelopmentRole.BACKEND, {"Python": 5, "FastAPI": 4, "PostgreSQL": 4, "Docker": 3}, ("Web Systems", "Software Engineering")),
     ("demo.student.frontend", "Amina Serikova", DevelopmentRole.FRONTEND, {"React": 5, "TypeScript": 4, "UI/UX Design": 4, "Git": 4}, ("Web Systems", "Educational Technology")),

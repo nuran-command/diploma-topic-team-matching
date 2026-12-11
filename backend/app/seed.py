@@ -6,9 +6,9 @@ from sqlalchemy import func, select, text
 from starlette.concurrency import run_in_threadpool
 
 from app.core.default_catalogs import DEFAULT_INTERESTS, DEFAULT_SKILLS
-from app.core.demo_data import DEMO_ADMIN, DEMO_DOMAIN, DEMO_PASSWORDS, DEMO_PROGRAMS, DEMO_STUDENT_PROGRAMS, DEMO_STUDENTS, DEMO_SUPERVISORS, DEMO_TOPICS
+from app.core.demo_data import DEMO_ADMIN, DEMO_DOMAIN, DEMO_PASSWORDS, DEMO_PROGRAMS, DEMO_STUDENT_PROGRAMS, DEMO_STUDENTS, DEMO_SUPERVISOR_PROFILES, DEMO_SUPERVISORS, DEMO_TOPICS
 from app.core.security import hash_password
-from app.models import Application, Interest, Skill, StudentInterest, StudentProfile, StudentSkill, StudyProgram, SupervisorProfile, Team, TeamMember, Topic, TopicInterest, TopicPrerequisite, TopicRole, User
+from app.models import Application, Interest, Skill, StudentInterest, StudentProfile, StudentSkill, StudyProgram, SupervisorInterest, SupervisorProfile, Team, TeamMember, Topic, TopicInterest, TopicPrerequisite, TopicRole, User
 from app.models.enums import DevelopmentRole, InvitationStatus, TeamStatus, UserRole
 from app.services.catalogs import lock_catalogs
 from app.services.roles import lock_role_management
@@ -57,13 +57,15 @@ async def seed_demo(session):
             users[login] = User(email=f"{login}@{DEMO_DOMAIN}", full_name=name, role=role, hashed_password=password_hash)
         session.add_all(users.values())
         await session.flush()
-        session.add_all(SupervisorProfile(user_id=users[login].id, max_teams=quota) for login, name, quota in DEMO_SUPERVISORS)
+        session.add_all(SupervisorProfile(user_id=users[login].id, max_teams=quota, department=metadata[0], bio=metadata[1]) for (login, name, quota), metadata in zip(DEMO_SUPERVISORS, DEMO_SUPERVISOR_PROFILES))
         profiles = []
         for index, (login, name, role, levels, domains) in enumerate(DEMO_STUDENTS):
             profile = StudentProfile(user_id=users[login].id, student_id=f"DEMO-2026-{index + 1:03d}", program_id=programs[DEMO_STUDENT_PROGRAMS[index]].id, primary_role=role, bio=f"Demo student interested in {', '.join(domains)}.", preferred_methodologies="Agile, iterative prototyping")
             profiles.append(profile)
             session.add(profile)
         await session.flush()
+        for (login, _, _), (_, _, domains) in zip(DEMO_SUPERVISORS, DEMO_SUPERVISOR_PROFILES):
+            session.add_all(SupervisorInterest(supervisor_id=users[login].id, interest_id=interests[name.casefold()].id) for name in domains)
         for profile, (_, _, _, levels, domains) in zip(profiles, DEMO_STUDENTS):
             session.add_all(StudentSkill(profile_id=profile.id, skill_id=skills[name.casefold()].id, proficiency_level=level) for name, level in levels.items())
             session.add_all(StudentInterest(profile_id=profile.id, interest_id=interests[name.casefold()].id) for name in domains)

@@ -1,11 +1,11 @@
 from fastapi import HTTPException
-from sqlalchemy import func, select, text
+from sqlalchemy import delete, func, select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.concurrency import run_in_threadpool
 
 from app.core.security import hash_password
-from app.models import StudentProfile, SupervisorProfile, Topic, User
+from app.models import StudentProfile, SupervisorInterest, SupervisorProfile, Topic, User
 from app.models.enums import UserRole
 from app.schemas.admin import StaffUserCreate
 from app.schemas.auth import RegisterRequest
@@ -77,6 +77,7 @@ async def change_user_role(session: AsyncSession, actor_id: int, user_id: int, r
             raise HTTPException(status_code=409, detail="A supervisor who owns topics cannot change role")
         profile = await session.get(SupervisorProfile, user.id)
         if profile is not None:
+            await session.execute(delete(SupervisorInterest).where(SupervisorInterest.supervisor_id == user.id))
             await session.delete(profile)
     user.role = role
     return await commit_account(session, user)

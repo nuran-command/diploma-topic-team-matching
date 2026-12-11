@@ -28,6 +28,10 @@ async def test_demo_dataset_login_and_idempotence(client, session):
     assert len(set(hashes)) == 14
     assert set(await session.scalars(select(StudentProfile.primary_role))) == {item[2] for item in DEMO_STUDENTS}
     assert sorted(await session.scalars(select(SupervisorProfile.max_teams))) == [1, 2, 3]
+    student = next(user for user in users if user.role == UserRole.STUDENT)
+    cards = await client.get("/api/v1/supervisors", headers=authorization(student))
+    assert cards.status_code == 200 and cards.json()["total"] == 3
+    assert all(item["bio"] and item["department"] and item["interests"] for item in cards.json()["items"])
     assert set(await session.scalars(select(StudyProgram.code).join(StudentProfile, StudentProfile.program_id == StudyProgram.id))) == {"SE", "CS", "IT"}
     for user in users:
         assert verify_password(DEMO_PASSWORDS[user.role], user.hashed_password)

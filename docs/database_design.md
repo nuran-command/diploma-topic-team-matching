@@ -1,6 +1,6 @@
 # Database Design
 
-This document specifies the PostgreSQL model for FR-01 through FR-08. The [editable ER diagram](diagrams/database_er_diagram.mmd) and its [SVG export](diagrams/database_er_diagram.svg) describe the same schema. SQLAlchemy models and migrations implement the 15 tables and database constraints below. Authentication/RBAC, profiles, catalogs, supervisor-owned topics, quota updates, allocation statistics, matching, and team/application workflows are implemented.
+This document specifies the PostgreSQL model for FR-01 through FR-08. The [editable ER diagram](diagrams/database_er_diagram.mmd) and its [SVG export](diagrams/database_er_diagram.svg) describe the same schema. SQLAlchemy models and migrations implement the 16 tables and database constraints below. Authentication/RBAC, student and supervisor profiles, catalogs, supervisor-owned topics, quota updates, allocation statistics, matching, and team/application workflows are implemented.
 
 ## Entities and Relationships
 
@@ -9,7 +9,8 @@ This document specifies the PostgreSQL model for FR-01 through FR-08. The [edita
 | `USER` | Account, email, password hash, and access role. `id` is the primary key; email is unique ignoring case. |
 | `STUDY_PROGRAM` | Administrator-managed educational program with a unique uppercase code and name. |
 | `STUDENT_PROFILE` | Confirmed program (`program_id`, nullable for legacy/unconfirmed records), student identity, development role, optional GPA/bio/methodology preferences. `user_id` and `student_id` are each unique; `user_id` references `USER.id`. A user has zero or one student profile. |
-| `SUPERVISOR_PROFILE` | Supervisor quota. `user_id` is both the primary key and a foreign key to `USER.id`; `max_teams` limits approved teams, not topics or pending applications. A user has zero or one supervisor profile. |
+| `SUPERVISOR_PROFILE` | Supervisor quota, optional public department and biography. `user_id` is both the primary key and a foreign key to `USER.id`; `max_teams` limits approved teams, not topics or pending applications. A user has zero or one supervisor profile. |
+| `SUPERVISOR_INTEREST` | Research interests using the shared catalog. `(supervisor_id, interest_id)` is the composite primary key; both references use restrictive deletion. |
 | `SKILL` | Shared technical-skill taxonomy with a unique name and a category. |
 | `STUDENT_SKILL` | Self-declared proficiency in a skill. `profile_id` references `STUDENT_PROFILE.id`; `skill_id` references `SKILL.id`. Each profile/skill pair is unique. |
 | `INTEREST` | Shared research-domain and interest taxonomy with a unique name. |
@@ -86,6 +87,12 @@ Creation requires the leader's confirmed program. Sending/accepting invitations 
 Program assignment locks the administrator account for a current-role check, then the target profile, then affected teams in ascending ID order. This shares the profile → team order with acceptance. Changing a confirmed accepted member's program returns 409; first-time confirmation of legacy null values is allowed only if it agrees with every known member/leader program. Remaining null values block further membership/allocation until confirmed. Program identifiers remain stable when administrators rename catalog labels.
 
 The migration preserves existing profiles with null programs; it does not infer educational affiliation. Existing limits or accepted rosters above three abort the migration before schema changes rather than silently shrinking teams. The demo seed assigns sample SE/CS/IT programs only when creating fresh fictional data. Existing demo profiles can be confirmed through the admin endpoint after migration.
+
+## Public Supervisor Profiles
+
+Migration 0004 adds nullable department/biography fields and the `SUPERVISOR_INTEREST` association with a reverse interest index. Existing quotas, topics and applications are preserved. Directory/card reads include only accounts currently having the SUPERVISOR role and expose no credentials or private pending-application statistics. Interests are loaded in one batch; public quota fields reuse the approved-application aggregation.
+
+Only the owner edits public metadata. The service locks the current user account for a role check, then the supervisor row for update, validates interest IDs and atomically replaces associations. Quota/approval operations coordinate on the same supervisor row; biography writes never assign quota values. Removing an unused supervisor role explicitly deletes its interest associations before deleting the supervisor profile; shared catalog rows remain. Supervisors owning topics still cannot change role under the existing policy.
 
 ## Referential Integrity and Deletion
 

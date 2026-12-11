@@ -56,6 +56,8 @@ class SupervisorProfile(Base):
 
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="RESTRICT"), primary_key=True)
     max_teams: Mapped[int] = mapped_column(default=0, server_default="0")
+    department: Mapped[str | None] = mapped_column(String(200))
+    bio: Mapped[str | None] = mapped_column(Text)
 
 
 class Skill(Base):
@@ -76,6 +78,13 @@ class Interest(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     name: Mapped[str] = mapped_column(String(100))
+
+
+class SupervisorInterest(Base):
+    __tablename__ = "supervisor_interests"
+
+    supervisor_id: Mapped[int] = mapped_column(ForeignKey("supervisor_profiles.user_id", ondelete="RESTRICT"), primary_key=True)
+    interest_id: Mapped[int] = mapped_column(ForeignKey("interests.id", ondelete="RESTRICT"), primary_key=True, index=True)
 
 
 class StudentSkill(Base):

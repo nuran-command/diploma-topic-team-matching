@@ -40,6 +40,15 @@ erDiagram
     SUPERVISOR_PROFILE {
         int user_id PK, FK
         int max_teams "Nonnegative approved-team limit"
+        string department "Optional public department"
+        text bio "Optional public biography"
+    }
+
+    SUPERVISOR_PROFILE ||--o{ SUPERVISOR_INTEREST : researches
+    INTEREST ||--o{ SUPERVISOR_INTEREST : describes_research
+    SUPERVISOR_INTEREST {
+        int supervisor_id PK, FK "SUPERVISOR_PROFILE.user_id"
+        int interest_id PK, FK
     }
 
     SKILL ||--o{ STUDENT_SKILL : categorized_in
