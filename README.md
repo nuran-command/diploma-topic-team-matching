@@ -304,6 +304,37 @@ Only `DEPARTMENT_ADMIN` can use these endpoints. Creating or assigning `SUPERVIS
 
 Bootstrap and role management share a PostgreSQL transaction lock. The acting administrator's role is checked again after the lock is acquired. This prevents concurrent bootstrap duplication or two administrators revoking each other's access based on stale permissions. Subsequent requests use the current database role, so revocation also applies to already issued JWTs.
 
+#### Administrator CSV Preview
+
+`POST /api/v1/admin/imports/preview?role=STUDENT` or `?role=SUPERVISOR` accepts a raw CSV body with `Content-Type: text/csv`. Only `DEPARTMENT_ADMIN` has access; missing credentials return 401 and other roles return 403. This endpoint only previews new records: it never creates accounts, assigns programs, updates existing records or stores uploaded files. Confirmation/import and account activation remain separate future steps.
+
+Use comma-separated UTF-8 CSV (an optional BOM is supported), with case-sensitive header names in any order. For students, all five columns are required:
+
+```csv
+email,full_name,student_id,program_code,primary_role
+student.new@astanait.edu.kz,Student Example,SE-2402-99,SE,BACKEND
+```
+
+For supervisors, `email` and `full_name` are required; `department` is optional and blank means null:
+
+```csv
+email,full_name,department
+supervisor.new@astanait.edu.kz,Supervisor Example,Software Engineering
+```
+
+Emails must use an allowed university domain and are normalized to lowercase. Names and identifiers are trimmed; program codes are normalized to uppercase and must already exist in `/api/v1/programs`. Student numbers are case-sensitive, matching the database constraint. Student development roles use `FRONTEND`, `BACKEND`, `FULLSTACK`, `ML` or `MOBILE`. Supervisor identity is checked by email; there is no university staff-ID integration. Headers for passwords, account roles, quotas and other unsupported fields are rejected.
+
+The response contains `role`, `total_rows`, `valid_rows`, `invalid_rows`, `can_import`, `persisted: false` and `rows`. Each row contains its ending physical `row_number` (including the header and quoted multiline fields), normalized `data` or null if field validation failed, `valid` and structured `errors` with `field`, `code` and `message`. All occurrences of duplicate emails/student numbers are flagged, including conflicts with existing accounts/profiles; existing records are never treated as updates. Blank physical lines are ignored. Row-level validation errors return 200 so the administrator can inspect the entire preview; `can_import` is true only when every record passes this preview and does not reserve identifiers or guarantee a later import.
+
+Limits are 1 MiB per request, 500 nonblank records and the CSV parser's 131072-character field limit. Oversized requests/record counts return 413; unsupported content types return 415; missing/invalid role, invalid UTF-8, null bytes, malformed CSV, unsupported/missing/duplicate headers and empty files return 422. Wrong record column counts are reported as row errors. Database lookups are batched rather than performed per row. Examples must use synthetic data until an approved pilot supplies authorized records.
+
+```bash
+curl -X POST 'http://localhost:8000/api/v1/admin/imports/preview?role=STUDENT' \
+  -H "Authorization: Bearer $ADMIN_TOKEN" \
+  -H 'Content-Type: text/csv' \
+  --data-binary @students.csv
+```
+
 #### Student Profiles and Skill/Interest Catalogs
 
 | Method and path | Access | Result |
