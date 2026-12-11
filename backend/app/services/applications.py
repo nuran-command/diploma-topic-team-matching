@@ -5,7 +5,8 @@ from sqlalchemy import func, select
 
 from app.models import Application, StudentProfile, SupervisorProfile, Team, TeamMember, Topic, User
 from app.models.enums import ApplicationStatus, InvitationStatus, TeamStatus, TopicStatus, UserRole
-from app.schemas.workflow import ApplicationOut, ApplicationPage
+from app.schemas.workflow import ApplicantMember, ApplicationOut, ApplicationPage, ApplicationTeamOut
+from app.services.profiles import profile_query, profile_views
 from app.services.teams import require_forming
 from app.services.workflow import accessible_teams, locked_team, require_leader, student_profile, validate_team_program, workflow_transaction
 
@@ -43,6 +44,24 @@ async def get_application(session, user, application_id):
         exists = await session.get(Application, application_id)
         raise HTTPException(status_code=403 if exists else 404, detail="Application is not accessible" if exists else "Application not found")
     return ApplicationOut(**row)
+
+
+async def get_application_team(session, user, application_id):
+    if user.role != UserRole.SUPERVISOR:
+        raise HTTPException(status_code=403, detail="Only the topic supervisor can review the applicant team")
+    application = await get_application(session, user, application_id)
+    team, leader_user_id = (await session.execute(select(Team, StudentProfile.user_id).join(StudentProfile, StudentProfile.id == Team.leader_id).where(Team.id == application.team_id))).one()
+    query = (
+        profile_query()
+        .add_columns(TeamMember.role_in_team)
+        .join(TeamMember, TeamMember.profile_id == StudentProfile.id)
+        .where(TeamMember.team_id == team.id, TeamMember.invitation_status == InvitationStatus.ACCEPTED)
+        .order_by(StudentProfile.user_id)
+    )
+    rows = (await session.execute(query)).all()
+    profiles = await profile_views(session, [(profile, name) for profile, name, role in rows])
+    members = [ApplicantMember(profile=profile, role_in_team=row[2], is_leader=row[0].id == team.leader_id) for profile, row in zip(profiles, rows)]
+    return ApplicationTeamOut(application_id=application.id, team_id=team.id, team_name=team.name, status=team.status, max_team_size=team.max_team_size, leader_user_id=leader_user_id, members=members)
 
 
 async def locked_topic(session, topic_id):

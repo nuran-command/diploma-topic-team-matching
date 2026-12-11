@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, Path, Query
 from app.api.dependencies import Session, Supervisor, require_roles
 from app.models import User
 from app.models.enums import ApplicationStatus, UserRole
-from app.schemas.workflow import ApplicationOut, ApplicationPage, ApprovalWrite, RejectionWrite
+from app.schemas.workflow import ApplicationOut, ApplicationPage, ApplicationTeamOut, ApprovalWrite, RejectionWrite
 from app.services import applications
 
 router = APIRouter(prefix="/applications", tags=["Topic applications"])
@@ -32,6 +32,11 @@ async def get_application(application_id: ApplicationId, session: Session, user:
 @router.post("/{application_id}/approve", response_model=ApplicationOut)
 async def approve_application(application_id: ApplicationId, data: ApprovalWrite, session: Session, user: Supervisor):
     return await applications.decide_application(session, user.id, application_id, True, data.feedback)
+
+
+@router.get("/{application_id}/team", response_model=ApplicationTeamOut)
+async def get_application_team(application_id: ApplicationId, session: Session, user: Supervisor):
+    return await applications.get_application_team(session, user, application_id)
 
 
 @router.post("/{application_id}/reject", response_model=ApplicationOut)

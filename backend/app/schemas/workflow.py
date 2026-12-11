@@ -1,11 +1,12 @@
 from datetime import datetime
-from typing import Annotated
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 from app.models.enums import ApplicationStatus, DevelopmentRole, InvitationStatus, TeamStatus
 from app.schemas.catalogs import Identifier
 from app.schemas.programs import ProgramOut
+from app.schemas.profiles import ProfilePublic
 
 TeamName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200, pattern=r"^[^\x00]*$")]
 WorkflowText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=20000, pattern=r"^[^\x00]*$")]
@@ -91,3 +92,20 @@ class ApplicationPage(BaseModel):
     total: int
     offset: int
     limit: int
+
+
+class ApplicantMember(BaseModel):
+    profile: ProfilePublic
+    role_in_team: DevelopmentRole
+    is_leader: bool
+
+
+class ApplicationTeamOut(BaseModel):
+    application_id: int
+    team_id: int
+    team_name: str
+    status: TeamStatus
+    max_team_size: int
+    leader_user_id: int
+    roster_source: Literal["current"] = "current"
+    members: list[ApplicantMember]
