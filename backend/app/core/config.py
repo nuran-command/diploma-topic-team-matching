@@ -11,6 +11,7 @@ class Settings(BaseSettings):
     API_V1_STR: str = "/api/v1"
     
     SECRET_KEY: SecretStr | None = None
+    ALLOW_SELF_REGISTRATION: bool = False
     ACCESS_TOKEN_EXPIRE_MINUTES: int = Field(default=60, ge=1, le=1440)
     JWT_ISSUER: str = "diploma-matching-api"
     JWT_AUDIENCE: str = "diploma-matching-client"
