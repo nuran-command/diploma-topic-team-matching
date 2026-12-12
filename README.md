@@ -304,9 +304,9 @@ Only `DEPARTMENT_ADMIN` can use these endpoints. Creating or assigning `SUPERVIS
 
 Bootstrap and role management share a PostgreSQL transaction lock. The acting administrator's role is checked again after the lock is acquired. This prevents concurrent bootstrap duplication or two administrators revoking each other's access based on stale permissions. Subsequent requests use the current database role, so revocation also applies to already issued JWTs.
 
-#### Administrator CSV Preview
+#### Administrator CSV Preview and Confirmation
 
-`POST /api/v1/admin/imports/preview?role=STUDENT` or `?role=SUPERVISOR` accepts a raw CSV body with `Content-Type: text/csv`. Only `DEPARTMENT_ADMIN` has access; missing credentials return 401 and other roles return 403. This endpoint only previews new records: it never creates accounts, assigns programs, updates existing records or stores uploaded files. Confirmation/import and account activation remain separate future steps.
+`POST /api/v1/admin/imports/preview?role=STUDENT` or `?role=SUPERVISOR` accepts a raw CSV body with `Content-Type: text/csv`. Only `DEPARTMENT_ADMIN` has access; missing credentials return 401 and other roles return 403. This endpoint only previews new records: it never creates accounts, assigns programs, updates existing records or stores uploaded files. Confirmation persists the entire validated batch through the separate endpoint below; account activation remains a future step.
 
 Use comma-separated UTF-8 CSV (an optional BOM is supported), with case-sensitive header names in any order. For students, all five columns are required:
 
@@ -324,7 +324,7 @@ supervisor.new@astanait.edu.kz,Supervisor Example,Software Engineering
 
 Emails must use an allowed university domain and are normalized to lowercase. Names and identifiers are trimmed; program codes are normalized to uppercase and must already exist in `/api/v1/programs`. Student numbers are case-sensitive, matching the database constraint. Student development roles use `FRONTEND`, `BACKEND`, `FULLSTACK`, `ML` or `MOBILE`. Supervisor identity is checked by email; there is no university staff-ID integration. Headers for passwords, account roles, quotas and other unsupported fields are rejected.
 
-The response contains `role`, `total_rows`, `valid_rows`, `invalid_rows`, `can_import`, `persisted: false` and `rows`. Each row contains its ending physical `row_number` (including the header and quoted multiline fields), normalized `data` or null if field validation failed, `valid` and structured `errors` with `field`, `code` and `message`. All occurrences of duplicate emails/student numbers are flagged, including conflicts with existing accounts/profiles; existing records are never treated as updates. Blank physical lines are ignored. Row-level validation errors return 200 so the administrator can inspect the entire preview; `can_import` is true only when every record passes this preview and does not reserve identifiers or guarantee a later import.
+The response contains `role`, `total_rows`, `valid_rows`, `invalid_rows`, `can_import`, `persisted: false`, `confirmation_token` and `rows`. Each row contains its ending physical `row_number` (including the header and quoted multiline fields), normalized `data` or null if field validation failed, `valid` and structured `errors` with `field`, `code` and `message`. All occurrences of duplicate emails/student numbers are flagged, including conflicts with existing accounts/profiles; existing records are never treated as updates. Blank physical lines are ignored. Row-level validation errors return 200 so the administrator can inspect the entire preview; `can_import` is true only when every record passes this preview and does not reserve identifiers or guarantee a later import.
 
 Limits are 1 MiB per request, 500 nonblank records and the CSV parser's 131072-character field limit. Oversized requests/record counts return 413; unsupported content types return 415; missing/invalid role, invalid UTF-8, null bytes, malformed CSV, unsupported/missing/duplicate headers and empty files return 422. Wrong record column counts are reported as row errors. Database lookups are batched rather than performed per row. Examples must use synthetic data until an approved pilot supplies authorized records.
 
@@ -334,6 +334,22 @@ curl -X POST 'http://localhost:8000/api/v1/admin/imports/preview?role=STUDENT' \
   -H 'Content-Type: text/csv' \
   --data-binary @students.csv
 ```
+
+After a valid preview, send the exact same CSV bytes and role to `POST /api/v1/admin/imports/confirm?role=STUDENT` (or `SUPERVISOR`) with the same administrator Bearer token and `X-Import-Preview-Token: <confirmation_token>`. The confirmation token expires after 15 minutes and binds the file digest, role and administrator; invalid previews have no token. It is not a login token. Editing the file, changing the role/administrator or expiry requires another preview. No uploaded file or preview token is stored in the database.
+
+```bash
+curl -X POST 'http://localhost:8000/api/v1/admin/imports/confirm?role=STUDENT' \
+  -H "Authorization: Bearer $ADMIN_TOKEN" \
+  -H "X-Import-Preview-Token: $IMPORT_PREVIEW_TOKEN" \
+  -H 'Content-Type: text/csv' \
+  --data-binary @students.csv
+```
+
+Confirmation repeats field/domain/duplicate/program checks against current data, rechecks administrator rights under the existing role-management transaction lock, and holds shared program-row locks until commit. It creates all accounts and profiles in one PostgreSQL transaction. Existing accounts are never updated or promoted. Students receive the CSV student number, development role and administrator-confirmed program; supervisors receive their department and zero quota. A successful response is 201 with `role`, `imported_rows`, `persisted: true`, `activation_required: true` and `users` containing account IDs and public account metadata, without password hashes or login tokens.
+
+Imported accounts have an unusable password marker: login always fails and public registration cannot claim their existing email. No default password, emailed password or activation endpoint is supplied by this step. An explicit identity-verified activation flow must be implemented before imported users can sign in; demo accounts retain their existing login workflow.
+
+A stale/mismatched/expired preview, a new duplicate or a concurrent uniqueness conflict returns 409 with no partial import. Revalidation failures include a fresh error preview under `detail.preview`; database integrity conflicts use the shared transaction handler's generic 409 response. Repeating a successful confirmation returns 409 because the records already exist. Missing/oversized confirmation headers or invalid roles return 422; both routes share CSV content-type and size limits. Revoked administrator rights return 403; database failures return 503 and roll back the batch. After any conflict or uncertain response, preview again rather than assuming that earlier preview results still hold.
 
 #### Student Profiles and Skill/Interest Catalogs
 

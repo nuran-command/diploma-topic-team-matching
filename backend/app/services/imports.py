@@ -1,17 +1,39 @@
 import csv
 from collections import defaultdict
+from datetime import datetime, timedelta, timezone
+from hashlib import sha256
 from io import StringIO
 
+import jwt
 from fastapi import HTTPException
 from pydantic import ValidationError
 from sqlalchemy import func, select
 
-from app.models import StudentProfile, StudyProgram, User
+from app.core.config import settings
+from app.core.security import signing_key
+from app.models import StudentProfile, StudyProgram, SupervisorProfile, User
 from app.models.enums import UserRole
-from app.schemas.imports import ImportIssue, ImportPreview, ImportRow, StudentImport, SupervisorImport
+from app.schemas.auth import UserOut
+from app.schemas.imports import ImportIssue, ImportPreview, ImportResult, ImportRow, StudentImport, SupervisorImport
+from app.services.roles import lock_role_management, verify_administrator
+from app.services.workflow import workflow_transaction
 
 MAX_CSV_BYTES = 1024 * 1024
 MAX_CSV_ROWS = 500
+
+
+def create_confirmation_token(content, role, actor_id):
+    now = datetime.now(timezone.utc)
+    return jwt.encode({"sub": str(actor_id), "iat": now, "exp": now + timedelta(minutes=15), "iss": settings.JWT_ISSUER, "aud": "diploma-csv-import", "token_type": "csv_import", "role": role.value, "digest": sha256(content).hexdigest()}, signing_key(), algorithm="HS256")
+
+
+def verify_confirmation_token(token, content, role, actor_id):
+    try:
+        claims = jwt.decode(token, signing_key(), algorithms=["HS256"], issuer=settings.JWT_ISSUER, audience="diploma-csv-import", options={"require": ["sub", "iat", "exp", "token_type", "role", "digest"]})
+        if claims["sub"] != str(actor_id) or claims["token_type"] != "csv_import" or claims["role"] != role.value or claims["digest"] != sha256(content).hexdigest():
+            raise jwt.InvalidTokenError("Import preview does not match")
+    except (jwt.InvalidTokenError, TypeError, ValueError):
+        raise HTTPException(status_code=409, detail="Import preview expired or does not match; preview the CSV again")
 
 
 def issue(field, code, message):
@@ -87,3 +109,29 @@ async def preview_import(session, content, role):
         row.valid = not row.errors
     valid = sum(row.valid for row in rows)
     return ImportPreview(role=role, total_rows=len(rows), valid_rows=valid, invalid_rows=len(rows) - valid, can_import=valid == len(rows), rows=rows)
+
+
+@workflow_transaction
+async def confirm_import(session, actor_id, content, role, token):
+    verify_confirmation_token(token, content, role, actor_id)
+    rows, _ = parse_csv(content, role)
+    await lock_role_management(session)
+    await verify_administrator(session, actor_id)
+    programs = {}
+    if role == UserRole.STUDENT:
+        codes = {row.data.program_code for row in rows if isinstance(row.data, StudentImport)}
+        programs = {program.code: program.id for program in await session.scalars(select(StudyProgram).where(StudyProgram.code.in_(codes)).order_by(StudyProgram.id).with_for_update(read=True))}
+    preview = await preview_import(session, content, role)
+    if not preview.can_import:
+        raise HTTPException(status_code=409, detail={"message": "CSV no longer passes validation; preview it again", "preview": preview.model_dump(mode="json")})
+    if role == UserRole.STUDENT and any(row.data.program_code not in programs for row in preview.rows):
+        raise HTTPException(status_code=409, detail="Program catalog changed; preview the CSV again")
+    users = [User(email=str(row.data.email), full_name=row.data.full_name, role=role, hashed_password="!pending-activation") for row in preview.rows]
+    session.add_all(users)
+    await session.flush()
+    if role == UserRole.STUDENT:
+        session.add_all(StudentProfile(user_id=user.id, student_id=row.data.student_id, program_id=programs[row.data.program_code], primary_role=row.data.primary_role) for user, row in zip(users, preview.rows))
+    else:
+        session.add_all(SupervisorProfile(user_id=user.id, department=row.data.department, max_teams=0) for user, row in zip(users, preview.rows))
+    await session.flush()
+    return ImportResult(role=role, imported_rows=len(users), users=[UserOut.model_validate(user) for user in users])

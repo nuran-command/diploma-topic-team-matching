@@ -177,7 +177,9 @@ async def test_preview_is_repeatable_and_never_writes(client, session, import_da
         body = csv_body([["new@astanait.edu.kz", "New student", "SE-new", "SE", "BACKEND"]])
         first = await preview(client, import_data["headers"], body)
         second = await preview(client, import_data["headers"], body)
-        assert first.status_code == 200 and first.json() == second.json()
+        assert first.status_code == 200 and second.status_code == 200
+        assert {key: value for key, value in first.json().items() if key != "confirmation_token"} == {key: value for key, value in second.json().items() if key != "confirmation_token"}
+        assert first.json()["confirmation_token"] and second.json()["confirmation_token"]
         assert first.json()["persisted"] is False
         assert (await preview(client, import_data["headers"], csv_body([["new-teacher@astanait.edu.kz", "New teacher", "SE"]], SUPERVISOR_HEADERS), "SUPERVISOR")).status_code == 200
     finally:

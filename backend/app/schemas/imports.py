@@ -5,6 +5,7 @@ from pydantic import BaseModel, ConfigDict, EmailStr, StringConstraints, field_v
 from app.core.config import settings
 from app.models.enums import DevelopmentRole, UserRole
 from app.schemas.catalogs import CatalogName
+from app.schemas.auth import UserOut
 
 ImportRole = Literal[UserRole.STUDENT, UserRole.SUPERVISOR]
 ImportName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200, pattern=r"^[^\x00]+$")]
@@ -55,4 +56,13 @@ class ImportPreview(BaseModel):
     invalid_rows: int
     can_import: bool
     persisted: Literal[False] = False
+    confirmation_token: str | None = None
     rows: list[ImportRow]
+
+
+class ImportResult(BaseModel):
+    role: ImportRole
+    imported_rows: int
+    persisted: Literal[True] = True
+    activation_required: Literal[True] = True
+    users: list[UserOut]
