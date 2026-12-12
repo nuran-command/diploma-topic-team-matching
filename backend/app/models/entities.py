@@ -12,11 +12,14 @@ class User(Base):
     __table_args__ = (
         CheckConstraint("email = btrim(email) AND length(email) > 0", name="email_trimmed"),
         CheckConstraint("length(btrim(full_name)) > 0", name="full_name_nonempty"),
+        CheckConstraint("(activation_token_hash IS NULL) = (activation_expires_at IS NULL)", name="activation_token_pair"),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
     email: Mapped[str] = mapped_column(String(320))
     hashed_password: Mapped[str] = mapped_column(String(255))
+    activation_token_hash: Mapped[str | None] = mapped_column(String(64), unique=True)
+    activation_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     role: Mapped[UserRole] = mapped_column(enum_column(UserRole, "user_role"))
     full_name: Mapped[str] = mapped_column(String(200))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

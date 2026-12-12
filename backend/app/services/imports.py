@@ -10,7 +10,7 @@ from pydantic import ValidationError
 from sqlalchemy import func, select
 
 from app.core.config import settings
-from app.core.security import signing_key
+from app.core.security import PENDING_ACTIVATION_PASSWORD, signing_key
 from app.models import StudentProfile, StudyProgram, SupervisorProfile, User
 from app.models.enums import UserRole
 from app.schemas.auth import UserOut
@@ -126,7 +126,7 @@ async def confirm_import(session, actor_id, content, role, token):
         raise HTTPException(status_code=409, detail={"message": "CSV no longer passes validation; preview it again", "preview": preview.model_dump(mode="json")})
     if role == UserRole.STUDENT and any(row.data.program_code not in programs for row in preview.rows):
         raise HTTPException(status_code=409, detail="Program catalog changed; preview the CSV again")
-    users = [User(email=str(row.data.email), full_name=row.data.full_name, role=role, hashed_password="!pending-activation") for row in preview.rows]
+    users = [User(email=str(row.data.email), full_name=row.data.full_name, role=role, hashed_password=PENDING_ACTIVATION_PASSWORD) for row in preview.rows]
     session.add_all(users)
     await session.flush()
     if role == UserRole.STUDENT:

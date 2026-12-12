@@ -77,4 +77,4 @@ The ER diagram and its SVG export share one source model. The [database design](
 
 ## Editing and Exporting
 
-Edit the `.mmd` source first and regenerate its same-name `.svg` export. Older diagrams use Mermaid 11.16.1; current ER and deployment exports use Mermaid 11.17.2. Open the source in a Mermaid-compatible editor, or use Mermaid CLI with `mmdc -i system_context.mmd -o system_context.svg`. Review rendered labels and arrows before committing both files. SVG edits alone are not the source of truth.
+Edit the `.mmd` source first and regenerate its same-name `.svg` export. Older diagrams use Mermaid 11.16.1; the deployment export uses Mermaid 11.17.2 and the current ER export uses Mermaid 12.4.1 (CLI 12.2.0). Open the source in a Mermaid-compatible editor, or use Mermaid CLI with `mmdc -i system_context.mmd -o system_context.svg`. Review rendered labels and arrows before committing both files. SVG edits alone are not the source of truth.

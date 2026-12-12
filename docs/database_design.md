@@ -6,7 +6,7 @@ This document specifies the PostgreSQL model for FR-01 through FR-08. The [edita
 
 | Entity | Responsibility and keys |
 |---|---|
-| `USER` | Account, email, password hash, and access role. `id` is the primary key; email is unique ignoring case. |
+| `USER` | Account, email, password hash, access role, and nullable activation digest/expiry. `id` is the primary key; email is unique ignoring case. |
 | `STUDY_PROGRAM` | Administrator-managed educational program with a unique uppercase code and name. |
 | `STUDENT_PROFILE` | Confirmed program (`program_id`, nullable for legacy/unconfirmed records), student identity, development role, optional GPA/bio/methodology preferences. `user_id` and `student_id` are each unique; `user_id` references `USER.id`. A user has zero or one student profile. |
 | `SUPERVISOR_PROFILE` | Supervisor quota, optional public department and biography. `user_id` is both the primary key and a foreign key to `USER.id`; `max_teams` limits approved teams, not topics or pending applications. A user has zero or one supervisor profile. |
@@ -116,3 +116,11 @@ Database constraint checks run against a migrated PostgreSQL test database. Back
 | Supporting reliability constraints | A failure before commit leaves no partial membership or allocation; locked rosters cannot change; database errors roll back the entire operation. |
 
 Concurrency checks must use independent database connections against PostgreSQL, including approvals, quota edits, and final-slot membership acceptance. SQLite or sequential request tests do not establish these locking guarantees.
+
+## Imported account activation
+
+Migration `0005` adds nullable `USER.activation_token_hash` (64-character SHA-256 hex digest, unique) and `activation_expires_at` (timezone-aware timestamp). The pair must be both null or both non-null. Existing users retain their identifiers, roles and password hashes; both new fields initialize null. There is no stored raw token or default imported password. Pending imported accounts retain the unusable password marker until the owner completes activation.
+
+Only a current department administrator may issue a token after explicitly attesting the owner's identity check. Issuance reuses the role-management transaction lock, rechecks privileges, locks the target account and replaces the token digest/expiry. Only pending imported student/supervisor accounts qualify. Public activation finds the account by token digest and locks that row, validates expiry and pending state, then updates the salted bcrypt password and clears both token fields in one transaction. Replays, concurrent redemption and superseded tokens cannot overwrite the activated password. Account-role changes clear pending activation fields. Existing profiles, programs and quotas are untouched.
+
+The raw 256-bit token is returned once per issuance for administrator-managed private delivery; it expires after 30 minutes. This manual identity/delivery procedure is not mailbox verification or AITU SSO. A rollback preserves the prior token/password state. Migration downgrade removes token fields and outstanding activations while preserving accounts and password hashes; unactivated imports need newly issued tokens after re-upgrade.

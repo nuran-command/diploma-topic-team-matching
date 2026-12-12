@@ -1,4 +1,4 @@
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Response
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from starlette.concurrency import run_in_threadpool
@@ -7,7 +7,8 @@ from app.api.dependencies import CurrentUser, Session
 from app.core.security import create_access_token, hash_password, verify_password
 from app.models import User
 from app.models.enums import UserRole
-from app.schemas.auth import Credentials, RegisterRequest, TokenOut, UserOut
+from app.schemas.auth import ActivationRequest, Credentials, RegisterRequest, TokenOut, UserOut
+from app.services.activation import activate_account
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
 dummy_password_hash = hash_password("invalid-credentials-placeholder")
@@ -49,3 +50,9 @@ async def login(data: Credentials, session: Session):
 @router.get("/me", response_model=UserOut)
 async def me(user: CurrentUser):
     return user
+
+
+@router.post("/activate", status_code=204)
+async def activate(data: ActivationRequest, session: Session):
+    await activate_account(session, data)
+    return Response(status_code=204, headers={"Cache-Control": "no-store"})

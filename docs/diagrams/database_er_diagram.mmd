@@ -9,6 +9,8 @@ erDiagram
         int id PK
         string email UK
         string hashed_password
+        string activation_token_hash UK "Nullable SHA-256 digest"
+        datetime activation_expires_at "Nullable; paired with digest"
         string role "STUDENT | SUPERVISOR | DEPARTMENT_ADMIN"
         string full_name
         datetime created_at

@@ -7,16 +7,10 @@ from app.core.config import settings
 from app.models.enums import UserRole
 
 
-class Credentials(BaseModel):
+class PasswordInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    email: EmailStr
     password: str = Field(min_length=8, max_length=72, repr=False, json_schema_extra={"writeOnly": True})
-
-    @field_validator("email")
-    @classmethod
-    def normalize_email(cls, value: str) -> str:
-        return value.lower()
 
     @field_validator("password")
     @classmethod
@@ -24,6 +18,19 @@ class Credentials(BaseModel):
         if len(value.encode("utf-8")) > 72:
             raise ValueError("Password must contain at most 72 UTF-8 bytes")
         return value
+
+
+class Credentials(PasswordInput):
+    email: EmailStr
+
+    @field_validator("email")
+    @classmethod
+    def normalize_email(cls, value: str) -> str:
+        return value.lower()
+
+
+class ActivationRequest(PasswordInput):
+    token: Annotated[str, StringConstraints(min_length=43, max_length=43, pattern=r"^[A-Za-z0-9_-]{43}$")] = Field(repr=False, json_schema_extra={"writeOnly": True})
 
 
 class RegisterRequest(Credentials):

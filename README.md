@@ -306,7 +306,7 @@ Bootstrap and role management share a PostgreSQL transaction lock. The acting ad
 
 #### Administrator CSV Preview and Confirmation
 
-`POST /api/v1/admin/imports/preview?role=STUDENT` or `?role=SUPERVISOR` accepts a raw CSV body with `Content-Type: text/csv`. Only `DEPARTMENT_ADMIN` has access; missing credentials return 401 and other roles return 403. This endpoint only previews new records: it never creates accounts, assigns programs, updates existing records or stores uploaded files. Confirmation persists the entire validated batch through the separate endpoint below; account activation remains a future step.
+`POST /api/v1/admin/imports/preview?role=STUDENT` or `?role=SUPERVISOR` accepts a raw CSV body with `Content-Type: text/csv`. Only `DEPARTMENT_ADMIN` has access; missing credentials return 401 and other roles return 403. This endpoint only previews new records: it never creates accounts, assigns programs, updates existing records or stores uploaded files. Confirmation persists the entire validated batch through the separate endpoint below; imported accounts are activated through the administrator-issued flow below.
 
 Use comma-separated UTF-8 CSV (an optional BOM is supported), with case-sensitive header names in any order. For students, all five columns are required:
 
@@ -347,9 +347,20 @@ curl -X POST 'http://localhost:8000/api/v1/admin/imports/confirm?role=STUDENT' \
 
 Confirmation repeats field/domain/duplicate/program checks against current data, rechecks administrator rights under the existing role-management transaction lock, and holds shared program-row locks until commit. It creates all accounts and profiles in one PostgreSQL transaction. Existing accounts are never updated or promoted. Students receive the CSV student number, development role and administrator-confirmed program; supervisors receive their department and zero quota. A successful response is 201 with `role`, `imported_rows`, `persisted: true`, `activation_required: true` and `users` containing account IDs and public account metadata, without password hashes or login tokens.
 
-Imported accounts have an unusable password marker: login always fails and public registration cannot claim their existing email. No default password, emailed password or activation endpoint is supplied by this step. An explicit identity-verified activation flow must be implemented before imported users can sign in; demo accounts retain their existing login workflow.
+Imported accounts initially have an unusable password marker: login fails until activation, and public registration cannot claim their existing email. The activation flow below lets the verified owner set a password; demo accounts retain their existing login workflow.
 
 A stale/mismatched/expired preview, a new duplicate or a concurrent uniqueness conflict returns 409 with no partial import. Revalidation failures include a fresh error preview under `detail.preview`; database integrity conflicts use the shared transaction handler's generic 409 response. Repeating a successful confirmation returns 409 because the records already exist. Missing/oversized confirmation headers or invalid roles return 422; both routes share CSV content-type and size limits. Revoked administrator rights return 403; database failures return 503 and roll back the batch. After any conflict or uncertain response, preview again rather than assuming that earlier preview results still hold.
+
+#### Imported Account Activation
+
+Apply migration `0005` before using activation (Compose startup runs Alembic automatically). Existing accounts, roles and password hashes remain unchanged. Activation is initial password setup for pending imported students/supervisors; it cannot reset an active account or activate a department administrator.
+
+1. The department administrator checks the owner's identity and control of the intended delivery channel using the approved pilot procedure, then calls `POST /api/v1/admin/users/{user_id}/activation` with their Bearer token and JSON `{"identity_confirmed": true}`. Omitted, false or non-boolean confirmation is rejected. This is the administrator's attestation, not an automated university identity or mailbox check.
+2. The response contains `user_id`, an opaque `activation_token` and `expires_at`. Deliver that token only to the verified account owner through a private channel. Tokens contain 256 random bits and expire in 30 minutes; a new issuance invalidates the previous token. The database stores only a unique SHA-256 digest and expiry. Token responses carry `Cache-Control: no-store`. Do not commit tokens, place them in URLs or copy them into shared logs/screenshots. SMTP delivery and AITU SSO are not configured by this feature.
+3. The owner calls `POST /api/v1/auth/activate` with JSON `{"token": "<activation_token>", "password": "<new_password>"}`. No Bearer token, email, account ID or role is supplied. Use HTTPS outside the localhost demo. Password validation matches registration: 8–72 characters and at most 72 UTF-8 bytes, then salted bcrypt hashing.
+4. Success returns 204 with no body or login token. The password and token consumption commit together; the token digest/expiry are cleared. The owner can then use normal `/auth/login`. Concurrent use of one token permits exactly one successful activation. A failed transaction preserves the previous password/token state.
+
+Only `DEPARTMENT_ADMIN` can issue/reissue tokens (401 without credentials, 403 for other/revoked roles). Missing accounts return 404; active/non-imported accounts return 409. Unknown, expired, superseded or consumed activation tokens share a generic 400 response. Invalid payloads return 422; transaction failures return 503. Actual account-role changes revoke outstanding activation tokens; same-role no-op assignments do not. Administrator rights are rechecked under the existing role-management lock, and issuance/activation serialize on the target user row. Activation leaves student profiles, confirmed programs, supervisor quotas and roles unchanged. This flow does not provide password reset for active accounts.
 
 #### Student Profiles and Skill/Interest Catalogs
 

@@ -5,6 +5,8 @@ import jwt
 
 from app.core.config import settings
 
+PENDING_ACTIVATION_PASSWORD = "!pending-activation"
+
 
 def signing_key() -> str:
     if settings.SECRET_KEY is None:
