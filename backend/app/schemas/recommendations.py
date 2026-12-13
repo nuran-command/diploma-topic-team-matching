@@ -46,6 +46,29 @@ class TopicRecommendations(BaseModel):
     limit: int
 
 
+class TeamSkillSource(BaseModel):
+    skill_id: int
+    proficiency: int
+    user_ids: list[int]
+
+
+class TeamExplainability(Explainability):
+    version: str = "team-v1"
+    covered_roles: list[DevelopmentRole]
+    missing_roles: list[DevelopmentRole]
+    skill_sources: list[TeamSkillSource]
+
+
+class TeamTopicRecommendation(TopicRecommendation):
+    explainability: TeamExplainability
+
+
+class TeamTopicRecommendations(TopicRecommendations):
+    team_id: int
+    member_user_ids: list[int]
+    items: list[TeamTopicRecommendation]
+
+
 class TeammateRecommendations(BaseModel):
     items: list[TeammateRecommendation]
     team_id: int | None

@@ -4,11 +4,11 @@ from starlette.concurrency import run_in_threadpool
 
 from app.models import StudentProfile, Team, TeamMember, Topic
 from app.models.enums import InvitationStatus, TeamStatus, TopicStatus
-from app.schemas.recommendations import TeammateRecommendations, TopicRecommendations
-from app.services.matching import rank_teammates, rank_topics
+from app.schemas.recommendations import TeammateRecommendations, TeamTopicRecommendations, TopicRecommendations
+from app.services.matching import rank_teammates, rank_team_topics, rank_topics
 from app.services.profiles import profile_query, profile_views
 from app.services.topics import topic_query, topic_views
-from app.services.workflow import require_program, validate_team_program
+from app.services.workflow import require_program, student_profile, validate_team_program
 
 
 async def own_profile(session, user_id):
@@ -24,6 +24,28 @@ async def recommend_topics(session, user_id, offset, limit):
     topics = await topic_views(session, [row for row in rows if row.remaining_teams > 0])
     ranked = await run_in_threadpool(rank_topics, profile, topics)
     return TopicRecommendations(items=ranked[offset:offset + limit], total=len(ranked), offset=offset, limit=limit)
+
+
+async def recommend_team_topics(session, user_id, team_id, offset, limit):
+    profile = await student_profile(session, user_id)
+    team = await session.scalar(select(Team).where(Team.id == team_id).with_for_update(read=True))
+    if team is None:
+        raise HTTPException(status_code=404, detail="Team not found")
+    members = (await session.execute(select(TeamMember.profile_id, TeamMember.role_in_team).where(TeamMember.team_id == team.id, TeamMember.invitation_status == InvitationStatus.ACCEPTED))).all()
+    roles = dict(members)
+    if profile.id not in roles:
+        raise HTTPException(status_code=403, detail="Only accepted team members can request team recommendations")
+    if team.status != TeamStatus.FORMING:
+        raise HTTPException(status_code=409, detail="Topic recommendations require a forming team")
+    await validate_team_program(session, team)
+    rows = (await session.execute(profile_query().where(StudentProfile.id.in_(roles)).order_by(StudentProfile.user_id))).all()
+    if len(rows) != len(members) or team.leader_id not in roles:
+        raise HTTPException(status_code=409, detail="Team requires a valid accepted student roster including its leader")
+    context = await profile_views(session, rows)
+    candidates = (await session.execute(topic_query().where(Topic.status == TopicStatus.AVAILABLE, Topic.max_team_size >= len(context)))).all()
+    topics = await topic_views(session, [row for row in candidates if row.remaining_teams > 0])
+    ranked = await run_in_threadpool(rank_team_topics, context, [roles[row[0].id] for row in rows], topics)
+    return TeamTopicRecommendations(team_id=team.id, member_user_ids=[item.user_id for item in context], items=ranked[offset:offset + limit], total=len(ranked), offset=offset, limit=limit)
 
 
 async def teammate_context(session, profile, public):

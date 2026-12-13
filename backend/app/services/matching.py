@@ -2,7 +2,7 @@ from math import sqrt
 
 from app.models.enums import DevelopmentRole
 from app.schemas.profiles import ProfilePublic
-from app.schemas.recommendations import Criteria, Explainability, TeammateRecommendation, TopicRecommendation
+from app.schemas.recommendations import Criteria, Explainability, TeammateRecommendation, TeamExplainability, TeamSkillSource, TeamTopicRecommendation, TopicRecommendation
 from app.schemas.topics import TopicOut
 
 TOPIC_WEIGHTS = Criteria(skill_score=0.60, role_balance_score=0.15, interest_score=0.25)
@@ -40,11 +40,13 @@ def explanation(skill, role, interest, weights, matched_skills, matched_interest
 
 def topic_recommendation(profile: ProfilePublic, topic: TopicOut) -> TopicRecommendation:
     skills = {item.skill_id: item.proficiency for item in profile.skills}
+    return score_topic(skills, capabilities([profile.primary_role]), {item.id for item in profile.interests}, topic)
+
+
+def score_topic(skills, own_roles, own_interests, topic):
     required = {item.skill_id: item.min_proficiency for item in topic.prerequisites}
     coverage = sum(min(skills.get(key, 0) / value, 1) for key, value in required.items()) / len(required) if required else 0.0
     wanted_roles = capabilities(topic.required_roles)
-    own_roles = capabilities([profile.primary_role])
-    own_interests = {item.id for item in profile.interests}
     interests = {item.id for item in topic.interests}
     matched_interests = [item.name for item in topic.interests if item.id in own_interests]
     gaps = [item.name for item in topic.prerequisites if skills.get(item.skill_id, 0) < item.min_proficiency]
@@ -116,6 +118,38 @@ def teammate_recommendation(context: list[ProfilePublic], roles, candidate: Prof
 
 def rank_topics(profile, topics):
     return sorted((topic_recommendation(profile, topic) for topic in topics), key=lambda item: (-item.score, item.topic.id))
+
+
+def rank_team_topics(context, roles, topics):
+    if not context or len(context) != len(roles):
+        raise ValueError("Team ranking requires profiles and their accepted team roles")
+    skills, interests, skill_owners = {}, set(), {}
+    for profile in context:
+        for skill in profile.skills:
+            if skill.proficiency > skills.get(skill.skill_id, 0):
+                skills[skill.skill_id] = skill.proficiency
+                skill_owners[skill.skill_id] = {profile.user_id}
+            elif skill.proficiency == skills[skill.skill_id]:
+                skill_owners[skill.skill_id].add(profile.user_id)
+        interests.update(item.id for item in profile.interests)
+    covered = capabilities(roles)
+    ranked = []
+    for topic in topics:
+        if topic.max_team_size < len(context):
+            continue
+        result = score_topic(skills, covered, interests, topic)
+        wanted = capabilities(topic.required_roles)
+        sources = [TeamSkillSource(skill_id=item.skill_id, proficiency=skills[item.skill_id], user_ids=sorted(skill_owners[item.skill_id])) for item in sorted(topic.prerequisites, key=lambda item: item.skill_id) if item.skill_id in skills]
+        details = result.explainability.model_dump(exclude={"version"})
+        details["warnings"] = [warning.replace("Your profile", "Team") for warning in details["warnings"]]
+        if any(not profile.skills for profile in context):
+            details["warnings"].append("Some accepted members have no declared skills; team data is incomplete")
+        details["reasons"].append(f"Uses {len(context)} accepted members; maximum proficiency per skill and union of interests and team roles")
+        if wanted - covered:
+            details["reasons"].append("Missing required roles: " + ", ".join(sorted(wanted - covered)))
+        explained = TeamExplainability(**details, covered_roles=sorted(wanted & covered), missing_roles=sorted(wanted - covered), skill_sources=sources)
+        ranked.append(TeamTopicRecommendation(topic=topic, score=result.score, explainability=explained))
+    return sorted(ranked, key=lambda item: (-item.score, item.topic.id))
 
 
 def rank_teammates(context, roles, candidates):

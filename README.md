@@ -351,6 +351,16 @@ Imported accounts initially have an unusable password marker: login fails until 
 
 A stale/mismatched/expired preview, a new duplicate or a concurrent uniqueness conflict returns 409 with no partial import. Revalidation failures include a fresh error preview under `detail.preview`; database integrity conflicts use the shared transaction handler's generic 409 response. Repeating a successful confirmation returns 409 because the records already exist. Missing/oversized confirmation headers or invalid roles return 422; both routes share CSV content-type and size limits. Revoked administrator rights return 403; database failures return 503 and roll back the batch. After any conflict or uncertain response, preview again rather than assuming that earlier preview results still hold.
 
+#### Topic Recommendations for a Team
+
+An accepted student member calls `GET /api/v1/recommendations/teams/{team_id}/topics?offset=0&limit=20`. It supports FORMING teams of 1–3 students from the same administrator-confirmed program, including teams already at their size limit. Authentication is required (401); other roles, outsiders and pending invitees receive 403; missing teams return 404, invalid IDs/pagination 422, and locked/approved or inconsistent rosters 409.
+
+Team ranking uses maximum proficiency per skill, the union of research interests and accepted `role_in_team` capabilities (FULLSTACK expands to Frontend/Backend). The same weighted topic formula applies: 60% skills, 15% required-role coverage, 25% interests. AVAILABLE topics must fit the accepted roster and have supervisor quota left. Adding unrelated skills/interests can lower similarity; scores are explained recommendations rather than acceptance guarantees.
+
+The paginated response includes `team_id`, accepted `member_user_ids` and items with `team-v1` explanations: criterion scores, weights/contributions, matched skills/interests, prerequisite gaps, covered/missing required roles and `skill_sources` showing which members provide each prerequisite's best proficiency. Pending/declined invitations do not contribute. Empty skill/interest data is handled with zero criteria and warnings. No private student fields or full student profiles are returned.
+
+This read-only API holds the team row with a shared lock during the request, uses batched reads and ranks in a worker thread. Profile/quota data is current; places are not reserved. Individual `/recommendations/topics` remains unchanged. See [matching specification](docs/matching-spec.md) for formulas and limitations.
+
 #### Imported Account Activation
 
 Apply migration `0005` before using activation (Compose startup runs Alembic automatically). Existing accounts, roles and password hashes remain unchanged. Activation is initial password setup for pending imported students/supervisors; it cannot reset an active account or activate a department administrator.
