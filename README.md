@@ -487,6 +487,10 @@ npm run dev
 
 ### 7.4 Running Automated Tests
 
+#### Synthetic Matching Evaluation
+
+From `backend/`, run `python -m app.evaluate_matching --output-dir ../docs/evaluation` to compare production multi-criteria topic ranking with skills-only and seeded random baselines. No database is used. The command writes per-query `results.csv`, grouped `summary.csv` and environment/parameter metadata; existing output files are replaced. Ranking/metrics reproduce for fixed seeds; timings vary. The [methodology and recorded results](docs/evaluation/methodology.md) explain the generator, eligibility, metric definitions and limitations. These are synthetic policy checks, not real-user relevance or satisfaction findings. Unit tests verify formulas, baseline ordering, reproducibility, common eligibility, parameter validation and CSV export.
+
 #### Backend CI
 
 [Backend CI](.github/workflows/backend.yml) runs on pushes changing `backend/**` or its workflow file, pull requests to `main` with those changes, and manual **Run workflow** in GitHub Actions. The job uses Ubuntu 24.04, Python 3.11 and a fresh PostgreSQL 16 service with a health check and a database ending in `_test`.
