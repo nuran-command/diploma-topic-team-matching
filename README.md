@@ -487,6 +487,12 @@ npm run dev
 
 ### 7.4 Running Automated Tests
 
+#### Backend CI
+
+[Backend CI](.github/workflows/backend.yml) runs on pushes changing `backend/**` or its workflow file, pull requests to `main` with those changes, and manual **Run workflow** in GitHub Actions. The job uses Ubuntu 24.04, Python 3.11 and a fresh PostgreSQL 16 service with a health check and a database ending in `_test`.
+
+It installs dependencies from `requirements.txt` with `requirements.lock` constraints, runs `pip check`, applies `alembic upgrade head`, checks model/migration consistency with `alembic check`, then runs the complete `pytest -q -ra` suite. Both database URLs point to the isolated service so PostgreSQL integration tests execute. Its published database password/signing key are CI-only dummy values; no deployment secrets or project database are used. Actions are pinned to commit SHAs (checkout v7.0.1 and setup-python v7.1.0), repository permission is read-only, and checkout does not retain credentials. The job has a 15-minute timeout and cancels older runs for the same ref. Frontend build/testing remains separate.
+
 #### Backend Automated Tests
 Automated tests are written using `pytest` and FastAPI's `TestClient` (HTTPX):
 
