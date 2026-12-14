@@ -197,6 +197,8 @@ Demonstration order in [Swagger](http://localhost:8000/docs):
 4. As `demo.supervisor.data`, list `/applications?status=PENDING`; approve the preloaded learning-analytics application or reject it with feedback. Show the corresponding team and topic state changes using authorized accounts.
 5. As `demo.admin`, show `/admin/supervisors` and `/admin/allocations/statistics`. A repeated approval returns 409 and does not allocate twice.
 
+The expanded [backend demonstration runbook](docs/backend_demo.md) covers CSV import, activation, a two-person team, team recommendations, applicant review, rejection/resubmission and approval against the real HTTP API. It also provides a repeatable `python -m app.demo_check --allow-demo-writes` command for a disposable seeded stand. Each run adds demo records; it is not a read-only health check.
+
 All resource IDs are discovered through the API; the seed does not assume sequence counters start at one. The [verification matrix](docs/verification_matrix.md) maps FR/NFR requirements to diagrams, endpoints, tests, and benchmark results for Chapter 4.
 
 To stop all services:
@@ -273,11 +275,11 @@ To choose a supervisor's topic, first read their card, then call the existing `G
 
 | Method and path | Request | Result |
 |---|---|---|
-| `POST /api/v1/auth/register` | JSON `email`, `password`, `full_name` | New student account (201); duplicate email (409); invalid input (422). |
+| `POST /api/v1/auth/register` | JSON `email`, `password`, `full_name` | Disabled by default (403); when explicitly enabled: student account (201), duplicate email (409), invalid input (422). |
 | `POST /api/v1/auth/login` | JSON `email`, `password` | JWT `access_token` and `token_type: bearer`; invalid credentials (401). |
 | `GET /api/v1/auth/me` | `Authorization: Bearer <access_token>` | Current account; missing, invalid, or expired token (401). |
 
-Registration always creates a `STUDENT`; the payload cannot assign a role. Emails are normalized to lowercase. `UNIVERSITY_EMAIL_DOMAINS` is a JSON list of allowed registration domains, defaulting to `["astanait.edu.kz"]`. These are password-based accounts; university SSO and mailbox-ownership verification are not implemented.
+Self-registration is disabled by default (`ALLOW_SELF_REGISTRATION=false`): valid registration requests return 403 and users enter through department import and activation. If enabled explicitly in the backend process environment, registration creates only a `STUDENT`; the payload cannot assign a role. The current Compose environment does not forward this optional flag from the root `.env`. Emails are normalized to lowercase. `UNIVERSITY_EMAIL_DOMAINS` is a JSON list of allowed registration domains, defaulting to `["astanait.edu.kz"]`. These are password-based accounts; university SSO and mailbox-ownership verification are not implemented.
 
 Passwords use salted bcrypt hashes and require at least 8 characters and at most 72 UTF-8 bytes, without truncation. Hashing and verification run outside the API event loop. Passwords and hashes are excluded from responses. JWT validation checks HS256 signature, issuer, audience, access-token type, subject, issuance time, and expiry, then loads the current account from PostgreSQL. Access tokens expire after 60 minutes by default, configurable through `ACCESS_TOKEN_EXPIRE_MINUTES`.
 

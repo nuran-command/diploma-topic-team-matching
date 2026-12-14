@@ -21,6 +21,8 @@ This matrix maps the [SRS](requirements.md) to editable design sources, implemen
 
 ## Demo reproducibility checks
 
+Backend HTTP demonstration verified on 2026-12-14 on a fresh isolated Compose volume: build/start db and backend, Alembic 0005, automatic demo seed, CSV confirmation, activation/login, profiles, two-person team/invitation, team-topic explanation, owner-only applicant roster, rejection/resubmission/approval and quota/state checks all passed. Repeated seed and backend restart preserved imported records and approval. See [runbook](backend_demo.md) and `python -m app.demo_check --allow-demo-writes`. This is real HTTP/PostgreSQL verification without frontend; existing pytest concurrency tests remain the evidence for races.
+
 Synthetic evaluation added on 2026-12-13: `test_matching_evaluation.py` verifies hand-calculated proxies, baseline ordering, fixed-seed reproducibility, shared eligibility, parameter bounds and CSV round trips (9 checks). The offline runner exports actual 90 query/algorithm rows and grouped results in [evaluation](evaluation/methodology.md). This is descriptive synthetic evaluation; real-user relevance and satisfaction remain unmeasured.
 
 Backend CI configured on 2026-12-13 in `.github/workflows/backend.yml`: relevant pushes and PRs to main, plus manual execution, run Python 3.11 with an isolated PostgreSQL 16 service. Steps check dependencies, apply Alembic migrations, compare models with the migrated schema and execute the full pytest suite. The workflow uses read-only repository permissions, SHA-pinned official actions, CI-only credentials and no deployment secrets. Run results are recorded by GitHub Actions for each tested commit; a configuration file alone does not establish a passing run.

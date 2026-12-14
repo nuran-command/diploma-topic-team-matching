@@ -28,7 +28,7 @@ The use-case view separates student actions, supervisor decisions, and administr
 
 The existing component view represents logical modules inside one FastAPI application, not separate deployed microservices. Keeping matching and workflow logic in this application avoids additional service infrastructure for a two-person project. The limitation is that CPU-bound matching must be measured and must not block unrelated API requests.
 
-The deployment view follows the current [Docker Compose file](../../docker-compose.yml). The browser downloads the React build from Nginx at `localhost:5173` and calls FastAPI directly at `localhost:8000`; Nginx is not configured as an API reverse proxy. PostgreSQL is available to containers as `db:5432`, with a development host mapping at `localhost:5432`. The `postgres_data` volume retains data across container restarts.
+The deployment view follows the current [Docker Compose file](../../docker-compose.yml). The browser downloads the React build from Nginx at `localhost:5173` and uses relative `/api/v1` requests; Nginx proxies `/api/` to `backend:8000`. Direct Swagger/API access remains available at `localhost:8000`. Local Vite development proxies `/api` to `127.0.0.1:8000`. PostgreSQL is available to containers as `db:5432`, with a development host mapping at `localhost:5432`. The `postgres_data` volume retains data across container restarts.
 
 The backend waits for the database health check, applies Alembic migrations, optionally loads the demo dataset, and starts the API. The frontend waits for backend health. Async SQLAlchemy sessions are implemented. Compose publishes ports on localhost; the diagram describes local HTTP development. A production TLS endpoint requires a separate deployment configuration. The [verification matrix](../verification_matrix.md) records the tested scope.
 
@@ -77,4 +77,4 @@ The ER diagram and its SVG export share one source model. The [database design](
 
 ## Editing and Exporting
 
-Edit the `.mmd` source first and regenerate its same-name `.svg` export. Older diagrams use Mermaid 11.16.1; the deployment export uses Mermaid 11.17.2 and the current ER export uses Mermaid 12.4.1 (CLI 12.2.0). Open the source in a Mermaid-compatible editor, or use Mermaid CLI with `mmdc -i system_context.mmd -o system_context.svg`. Review rendered labels and arrows before committing both files. SVG edits alone are not the source of truth.
+Edit the `.mmd` source first and regenerate its same-name `.svg` export. Older diagrams use Mermaid 11.16.1; the current deployment and ER exports use Mermaid 12.4.1 (CLI 12.2.0). Open the source in a Mermaid-compatible editor, or use Mermaid CLI with `mmdc -i system_context.mmd -o system_context.svg`. Review rendered labels and arrows before committing both files. SVG edits alone are not the source of truth.
