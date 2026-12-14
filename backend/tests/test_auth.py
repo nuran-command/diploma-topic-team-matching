@@ -14,6 +14,19 @@ from app.models.enums import UserRole
 REGISTRATION = {"email": "student@astanait.edu.kz", "password": "student-password-123", "full_name": "Nurdan Zhanabaev"}
 
 
+@pytest.fixture(autouse=True)
+def enable_legacy_registration(monkeypatch):
+    monkeypatch.setattr(settings, "ALLOW_SELF_REGISTRATION", True)
+
+
+@pytest.mark.asyncio
+async def test_department_managed_access(client, session, monkeypatch):
+    monkeypatch.setattr(settings, "ALLOW_SELF_REGISTRATION", False)
+    response = await client.post("/api/v1/auth/register", json=REGISTRATION)
+    assert response.status_code == 403
+    assert await session.scalar(select(User.id)) is None
+
+
 @pytest_asyncio.fixture
 async def account(client):
     response = await client.post("/api/v1/auth/register", json=REGISTRATION)

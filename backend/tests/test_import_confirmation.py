@@ -167,7 +167,7 @@ async def test_imported_accounts_have_no_usable_password(client, session, import
     for password in ("!pending-activation", "DemoStudent2026!", "password123"):
         assert verify_password(password, user.hashed_password) is False
         assert (await client.post("/api/v1/auth/login", json={"email": user.email, "password": password})).status_code == 401
-    assert (await client.post("/api/v1/auth/register", json={"email": user.email, "password": "NewPassword2026!", "full_name": "Other person"})).status_code == 409
+    assert (await client.post("/api/v1/auth/register", json={"email": user.email, "password": "NewPassword2026!", "full_name": "Other person"})).status_code == 403
 
 
 @pytest.mark.asyncio

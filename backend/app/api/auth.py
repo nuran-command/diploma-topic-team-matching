@@ -4,6 +4,7 @@ from sqlalchemy.exc import IntegrityError
 from starlette.concurrency import run_in_threadpool
 
 from app.api.dependencies import CurrentUser, Session
+from app.core.config import settings
 from app.core.security import create_access_token, hash_password, verify_password
 from app.models import User
 from app.models.enums import UserRole
@@ -16,6 +17,8 @@ dummy_password_hash = hash_password("invalid-credentials-placeholder")
 
 @router.post("/register", response_model=UserOut, status_code=201)
 async def register(data: RegisterRequest, session: Session):
+    if not settings.ALLOW_SELF_REGISTRATION:
+        raise HTTPException(status_code=403, detail="Contact your department for an activation code")
     user = User(
         email=str(data.email),
         full_name=data.full_name,
