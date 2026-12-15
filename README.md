@@ -493,6 +493,10 @@ npm run dev
 
 From `backend/`, run `python -m app.evaluate_matching --output-dir ../docs/evaluation` to compare production multi-criteria topic ranking with skills-only and seeded random baselines. No database is used. The command writes per-query `results.csv`, grouped `summary.csv` and environment/parameter metadata; existing output files are replaced. Ranking/metrics reproduce for fixed seeds; timings vary. The [methodology and recorded results](docs/evaluation/methodology.md) explain the generator, eligibility, metric definitions and limitations. These are synthetic policy checks, not real-user relevance or satisfaction findings. Unit tests verify formulas, baseline ordering, reproducibility, common eligibility, parameter validation and CSV export.
 
+#### Pilot Evaluation Preparation
+
+The [pilot protocol](docs/evaluation/pilot-protocol.md) defines blinded independent topic-suitability judgments, a separate explanation-feedback phase, paired comparisons and data-handling rules. The [empty CSV template](docs/evaluation/pilot-ratings-template.csv) contains only the header. Copy it outside Git for collection; no real ratings have been collected or analyzed by this step. Case packets and a private frozen algorithm/candidate mapping still need preparation before volunteer sessions. This is separate from the completed synthetic comparison and does not require frontend changes.
+
 #### Backend CI
 
 [Backend CI](.github/workflows/backend.yml) runs on pushes changing `backend/**` or its workflow file, pull requests to `main` with those changes, and manual **Run workflow** in GitHub Actions. The job uses Ubuntu 24.04, Python 3.11 and a fresh PostgreSQL 16 service with a health check and a database ending in `_test`.
