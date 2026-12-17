@@ -40,6 +40,7 @@ class ApplicationStatus(StrEnum):
     PENDING = "PENDING"
     APPROVED = "APPROVED"
     REJECTED = "REJECTED"
+    WITHDRAWN = "WITHDRAWN"
 
 
 def enum_column(enum: type[StrEnum], name: str) -> Enum:

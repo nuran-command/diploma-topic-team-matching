@@ -2,7 +2,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Path, Query
 
-from app.api.dependencies import Session, Supervisor, require_roles
+from app.api.dependencies import Session, Student, Supervisor, require_roles
 from app.models import User
 from app.models.enums import ApplicationStatus, UserRole
 from app.schemas.workflow import ApplicationOut, ApplicationPage, ApplicationTeamOut, ApprovalWrite, RejectionWrite
@@ -48,3 +48,8 @@ async def get_application_snapshot(application_id: ApplicationId, session: Sessi
 @router.post("/{application_id}/reject", response_model=ApplicationOut)
 async def reject_application(application_id: ApplicationId, data: RejectionWrite, session: Session, user: Supervisor):
     return await applications.decide_application(session, user.id, application_id, False, data.feedback)
+
+
+@router.post("/{application_id}/withdraw", response_model=ApplicationOut)
+async def withdraw_application(application_id: ApplicationId, session: Session, user: Student):
+    return await applications.withdraw_application(session, user.id, application_id)
