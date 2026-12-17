@@ -89,8 +89,16 @@ async def seed_demo(session):
             TeamMember(team_id=web_team.id, profile_id=profiles[2].id, role_in_team=DevelopmentRole.ML, invitation_status=InvitationStatus.INVITED),
             TeamMember(team_id=data_team.id, profile_id=profiles[5].id, role_in_team=DevelopmentRole.ML, invitation_status=InvitationStatus.ACCEPTED),
             TeamMember(team_id=data_team.id, profile_id=profiles[7].id, role_in_team=DevelopmentRole.FRONTEND, invitation_status=InvitationStatus.ACCEPTED),
-            Application(team_id=data_team.id, topic_id=topics[2].id, justification="We combine data analysis and frontend skills to explain learning outcome predictions to students and supervisors."),
         ])
+        await session.flush()
+        from app.services.application_snapshots import capture_snapshot
+        snapshot = await capture_snapshot(session, data_team.id, topics[2].id)
+        session.add(Application(
+            team_id=data_team.id,
+            topic_id=topics[2].id,
+            justification="We combine data analysis and frontend skills to explain learning outcome predictions to students and supervisors.",
+            submission_snapshot=snapshot,
+        ))
         await session.commit()
         return "Created demo dataset: 1 admin, 3 supervisors, 10 students, 6 topics, 2 teams, 1 pending invitation, 1 pending application"
     except BaseException:

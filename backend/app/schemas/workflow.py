@@ -7,6 +7,8 @@ from app.models.enums import ApplicationStatus, DevelopmentRole, InvitationStatu
 from app.schemas.catalogs import Identifier
 from app.schemas.programs import ProgramOut
 from app.schemas.profiles import ProfilePublic
+from app.schemas.topics import PrerequisiteOut
+from app.schemas.catalogs import InterestOut
 
 TeamName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200, pattern=r"^[^\x00]*$")]
 WorkflowText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=20000, pattern=r"^[^\x00]*$")]
@@ -109,3 +111,35 @@ class ApplicationTeamOut(BaseModel):
     leader_user_id: int
     roster_source: Literal["current"] = "current"
     members: list[ApplicantMember]
+
+
+class SnapshotTeam(BaseModel):
+    id: int
+    name: str
+    max_team_size: int
+    leader_user_id: int
+    members: list[ApplicantMember]
+
+
+class SnapshotTopic(BaseModel):
+    id: int
+    supervisor_id: int
+    title: str
+    description: str
+    expected_deliverables: str
+    max_team_size: int
+    prerequisites: list[PrerequisiteOut]
+    required_roles: list[DevelopmentRole]
+    interests: list[InterestOut]
+
+
+class SubmissionSnapshot(BaseModel):
+    version: Literal["v1"] = "v1"
+    captured_at: datetime
+    team: SnapshotTeam
+    topic: SnapshotTopic
+
+
+class ApplicationSnapshotOut(BaseModel):
+    application_id: int
+    snapshot: SubmissionSnapshot | None

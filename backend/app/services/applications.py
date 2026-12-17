@@ -7,6 +7,8 @@ from app.models import Application, StudentProfile, SupervisorProfile, Team, Tea
 from app.models.enums import ApplicationStatus, InvitationStatus, TeamStatus, TopicStatus, UserRole
 from app.schemas.workflow import ApplicantMember, ApplicationOut, ApplicationPage, ApplicationTeamOut
 from app.services.profiles import profile_query, profile_views
+from app.services.application_snapshots import capture_snapshot
+from app.schemas.workflow import ApplicationSnapshotOut
 from app.services.teams import require_forming
 from app.services.workflow import accessible_teams, locked_team, require_leader, student_profile, validate_team_program, workflow_transaction
 
@@ -44,6 +46,12 @@ async def get_application(session, user, application_id):
         exists = await session.get(Application, application_id)
         raise HTTPException(status_code=403 if exists else 404, detail="Application is not accessible" if exists else "Application not found")
     return ApplicationOut(**row)
+
+
+async def get_application_snapshot(session, user, application_id):
+    await get_application(session, user, application_id)
+    snapshot = await session.scalar(select(Application.submission_snapshot).where(Application.id == application_id))
+    return ApplicationSnapshotOut(application_id=application_id, snapshot=snapshot)
 
 
 async def get_application_team(session, user, application_id):
@@ -95,6 +103,7 @@ async def submit_application(session, user_id, team_id, data):
     if await session.scalar(select(Application.id).where(Application.team_id == team.id, Application.status.in_([ApplicationStatus.PENDING, ApplicationStatus.APPROVED])).limit(1)) is not None:
         raise HTTPException(status_code=409, detail="Team already has an active application")
     application = Application(team_id=team.id, topic_id=topic.id, justification=data.justification)
+    application.submission_snapshot = await capture_snapshot(session, team.id, topic.id)
     session.add(application)
     team.status = TeamStatus.LOCKED
     await session.flush()
