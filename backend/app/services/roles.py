@@ -82,4 +82,6 @@ async def change_user_role(session: AsyncSession, actor_id: int, user_id: int, r
     user.role = role
     user.activation_token_hash = None
     user.activation_expires_at = None
+    user.password_reset_token_hash = None
+    user.password_reset_expires_at = None
     return await commit_account(session, user)

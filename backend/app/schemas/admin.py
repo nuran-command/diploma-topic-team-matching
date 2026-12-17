@@ -17,7 +17,7 @@ class RoleChange(BaseModel):
     role: UserRole
 
 
-class ActivationIssue(BaseModel):
+class IdentityConfirmation(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     identity_confirmed: bool = Field(strict=True)
@@ -26,11 +26,25 @@ class ActivationIssue(BaseModel):
     @classmethod
     def require_confirmation(cls, value: bool) -> bool:
         if not value:
-            raise ValueError("Verify the account owner's identity before issuing activation")
+            raise ValueError("Verify the account owner's identity before issuing a token")
         return value
+
+
+class ActivationIssue(IdentityConfirmation):
+    pass
+
+
+class PasswordResetIssue(IdentityConfirmation):
+    pass
 
 
 class ActivationTokenOut(BaseModel):
     user_id: int
     activation_token: str = Field(repr=False)
+    expires_at: datetime
+
+
+class PasswordResetTokenOut(BaseModel):
+    user_id: int
+    reset_token: str = Field(repr=False)
     expires_at: datetime

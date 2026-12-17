@@ -14,6 +14,9 @@ class User(Base):
         CheckConstraint("email = btrim(email) AND length(email) > 0", name="email_trimmed"),
         CheckConstraint("length(btrim(full_name)) > 0", name="full_name_nonempty"),
         CheckConstraint("(activation_token_hash IS NULL) = (activation_expires_at IS NULL)", name="activation_token_pair"),
+        CheckConstraint("(password_reset_token_hash IS NULL) = (password_reset_expires_at IS NULL)", name="password_reset_token_pair"),
+        CheckConstraint("password_reset_token_hash IS NULL OR (password_reset_issued_at IS NOT NULL AND password_reset_expires_at > password_reset_issued_at)", name="password_reset_time"),
+        CheckConstraint("auth_version >= 0", name="auth_version_nonnegative"),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -21,6 +24,10 @@ class User(Base):
     hashed_password: Mapped[str] = mapped_column(String(255))
     activation_token_hash: Mapped[str | None] = mapped_column(String(64), unique=True)
     activation_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    password_reset_token_hash: Mapped[str | None] = mapped_column(String(64), unique=True)
+    password_reset_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    password_reset_issued_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    auth_version: Mapped[int] = mapped_column(default=0, server_default="0")
     role: Mapped[UserRole] = mapped_column(enum_column(UserRole, "user_role"))
     full_name: Mapped[str] = mapped_column(String(200))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
