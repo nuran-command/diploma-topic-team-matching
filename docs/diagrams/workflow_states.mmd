@@ -7,8 +7,9 @@ stateDiagram-v2
         INVITED --> ACCEPTED: Invitee accepts after checks pass
         INVITED --> DECLINED: Invitee declines
         note left of INVITED: Failed checks return 409 without a state change
-        ACCEPTED --> [*]
+        ACCEPTED --> LEFT: Nonleader leaves FORMING team without active application
         DECLINED --> [*]
+        LEFT --> [*]
     }
 
     state "Topic application" as Application {

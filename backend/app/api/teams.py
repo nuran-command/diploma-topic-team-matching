@@ -38,6 +38,11 @@ async def send_invitation(team_id: ResourceId, data: InvitationCreate, session: 
     return await teams.send_invitation(session, user.id, team_id, data)
 
 
+@router.post("/teams/{team_id}/leave", response_model=InvitationOut)
+async def leave_team(team_id: ResourceId, session: Session, user: Student):
+    return await teams.leave_team(session, user.id, team_id)
+
+
 @router.get("/invitations", response_model=InvitationPage)
 async def list_invitations(session: Session, user: Student, status: InvitationStatus | None = None, offset: Offset = 0, limit: Limit = 20):
     return await teams.list_invitations(session, user.id, status, offset, limit)

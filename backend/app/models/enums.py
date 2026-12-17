@@ -33,6 +33,7 @@ class InvitationStatus(StrEnum):
     INVITED = "INVITED"
     ACCEPTED = "ACCEPTED"
     DECLINED = "DECLINED"
+    LEFT = "LEFT"
 
 
 class ApplicationStatus(StrEnum):

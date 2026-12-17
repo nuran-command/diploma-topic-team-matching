@@ -1,8 +1,8 @@
 from fastapi import HTTPException
 from sqlalchemy import func, select
 
-from app.models import Team, TeamMember
-from app.models.enums import InvitationStatus, TeamStatus
+from app.models import Application, Team, TeamMember
+from app.models.enums import ApplicationStatus, InvitationStatus, TeamStatus
 from app.schemas.workflow import InvitationPage
 from app.services.workflow import accepted_count, accessible_teams, has_membership, invitation_query, invitation_view, locked_team, require_leader, require_program, student_profile, team_view, validate_team_program, workflow_transaction
 
@@ -10,6 +10,39 @@ from app.services.workflow import accepted_count, accessible_teams, has_membersh
 def require_forming(team):
     if team.status != TeamStatus.FORMING:
         raise HTTPException(status_code=409, detail="Team roster is locked")
+
+
+@workflow_transaction
+async def leave_team(session, user_id, team_id):
+    profile = await student_profile(session, user_id, lock=True)
+    team = await locked_team(session, team_id)
+    member = await session.scalar(
+        select(TeamMember)
+        .where(TeamMember.team_id == team.id, TeamMember.profile_id == profile.id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )
+    if member is None or member.invitation_status not in (
+        InvitationStatus.ACCEPTED,
+        InvitationStatus.LEFT,
+    ):
+        raise HTTPException(status_code=403, detail="Only an accepted member can leave this team")
+    if member.invitation_status == InvitationStatus.LEFT:
+        raise HTTPException(status_code=409, detail="Student has already left this team")
+    if team.leader_id == profile.id:
+        raise HTTPException(status_code=403, detail="Team leader cannot leave the team")
+    require_forming(team)
+    active_application = await session.scalar(
+        select(Application.id).where(
+            Application.team_id == team.id,
+            Application.status.in_([ApplicationStatus.PENDING, ApplicationStatus.APPROVED]),
+        ).limit(1)
+    )
+    if active_application is not None:
+        raise HTTPException(status_code=409, detail="Team has an active application")
+    member.invitation_status = InvitationStatus.LEFT
+    await session.flush()
+    return await invitation_view(session, member.id)
 
 
 @workflow_transaction

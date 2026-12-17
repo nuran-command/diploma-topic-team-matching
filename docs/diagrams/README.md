@@ -38,6 +38,8 @@ The implemented transaction locks the invited student's profile row, then the te
 
 An invitation remains `INVITED` when acceptance fails. It becomes `ACCEPTED` only after membership is committed, or `DECLINED` when its recipient declines it. Missing resources return 404; attempts by another user return 403. A full or locked team, an already processed invitation, or existing membership returns 409 with no partial update. This uses the existing ER model's invitation status on `TEAM_MEMBER`; a separate invitation table is an alternative if invitation history is needed later.
 
+An accepted nonleader may leave a `FORMING` team without an active application. `POST /teams/{id}/leave` locks profile, team and membership in that order and changes `ACCEPTED` to terminal `LEFT`, retaining the row. It frees a place and current access; snapshots retain their original roster. Leader departure is forbidden. Repeated exit or a frozen roster returns 409; rejoining the same team is outside this step.
+
 ### Application approval and quotas
 
 The implemented transaction locks the supervisor quota row before the team, topic, and application. All approvals for that supervisor, quota edits, and future operations changing approved allocations must acquire the same supervisor lock. The approved-team count is read after obtaining that lock. Checking a cached or earlier count would allow concurrent approvals to exceed the limit.
@@ -77,4 +79,4 @@ The ER diagram and its SVG export share one source model. The [database design](
 
 ## Editing and Exporting
 
-Edit the `.mmd` source first and regenerate its same-name `.svg` export. Older diagrams use Mermaid 11.16.1; the current deployment and ER exports use Mermaid 12.4.1 (CLI 12.2.0). Open the source in a Mermaid-compatible editor, or use Mermaid CLI with `mmdc -i system_context.mmd -o system_context.svg`. Review rendered labels and arrows before committing both files. SVG edits alone are not the source of truth.
+Edit the `.mmd` source first and regenerate its same-name `.svg` export. Older diagrams use Mermaid 11.16.1; the current deployment, ER and invitation/application state exports use Mermaid 12.4.1 (CLI 12.2.0). Open the source in a Mermaid-compatible editor, or use Mermaid CLI with `mmdc -i system_context.mmd -o system_context.svg`. Review rendered labels and arrows before committing both files. SVG edits alone are not the source of truth.
