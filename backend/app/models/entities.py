@@ -2,6 +2,7 @@ from datetime import datetime
 
 from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Index, String, Text, UniqueConstraint, func, text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
+from sqlalchemy.dialects.postgresql import JSONB
 
 from app.models.base import Base
 from app.models.enums import ApplicationStatus, DevelopmentRole, InvitationStatus, TeamStatus, TopicStatus, UserRole, enum_column
@@ -210,6 +211,7 @@ class Application(Base):
     team_id: Mapped[int] = mapped_column(ForeignKey("teams.id", ondelete="RESTRICT"))
     topic_id: Mapped[int] = mapped_column(ForeignKey("topics.id", ondelete="RESTRICT"))
     justification: Mapped[str] = mapped_column(Text)
+    submission_snapshot: Mapped[dict | None] = mapped_column(JSONB)
     status: Mapped[ApplicationStatus] = mapped_column(enum_column(ApplicationStatus, "application_status"), default=ApplicationStatus.PENDING, server_default="PENDING")
     feedback: Mapped[str | None] = mapped_column(Text)
     submitted_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

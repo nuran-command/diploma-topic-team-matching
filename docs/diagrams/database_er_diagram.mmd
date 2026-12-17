@@ -135,6 +135,7 @@ erDiagram
         int team_id FK
         int topic_id FK
         text justification
+        jsonb submission_snapshot "Nullable immutable v1 submission data"
         string status "PENDING | APPROVED | REJECTED"
         string feedback
         datetime submitted_at

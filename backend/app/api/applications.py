@@ -7,6 +7,7 @@ from app.models import User
 from app.models.enums import ApplicationStatus, UserRole
 from app.schemas.workflow import ApplicationOut, ApplicationPage, ApplicationTeamOut, ApprovalWrite, RejectionWrite
 from app.services import applications
+from app.schemas.workflow import ApplicationSnapshotOut
 
 router = APIRouter(prefix="/applications", tags=["Topic applications"])
 ApplicantOrSupervisor = Annotated[User, Depends(require_roles(UserRole.STUDENT, UserRole.SUPERVISOR))]
@@ -37,6 +38,11 @@ async def approve_application(application_id: ApplicationId, data: ApprovalWrite
 @router.get("/{application_id}/team", response_model=ApplicationTeamOut)
 async def get_application_team(application_id: ApplicationId, session: Session, user: Supervisor):
     return await applications.get_application_team(session, user, application_id)
+
+
+@router.get("/{application_id}/snapshot", response_model=ApplicationSnapshotOut)
+async def get_application_snapshot(application_id: ApplicationId, session: Session, user: ApplicantOrSupervisor):
+    return await applications.get_application_snapshot(session, user, application_id)
 
 
 @router.post("/{application_id}/reject", response_model=ApplicationOut)
