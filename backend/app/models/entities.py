@@ -196,7 +196,7 @@ class Application(Base):
         CheckConstraint("status != 'REJECTED' OR (feedback IS NOT NULL AND length(btrim(feedback)) > 0)", name="rejection_feedback"),
         CheckConstraint(
             "(status = 'PENDING' AND decided_at IS NULL) OR "
-            "(status IN ('APPROVED', 'REJECTED') AND decided_at IS NOT NULL AND decided_at >= submitted_at)",
+            "(status IN ('APPROVED', 'REJECTED', 'WITHDRAWN') AND decided_at IS NOT NULL AND decided_at >= submitted_at)",
             name="decision_time",
         ),
         Index("ix_applications_topic_id_status", "topic_id", "status"),

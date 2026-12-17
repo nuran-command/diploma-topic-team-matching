@@ -165,6 +165,8 @@ async def test_approved_allocation_is_unique(session, records, shared):
     (ApplicationStatus.APPROVED, None, None),
     (ApplicationStatus.APPROVED, None, "before"),
     (ApplicationStatus.PENDING, None, "valid"),
+    (ApplicationStatus.WITHDRAWN, None, None),
+    (ApplicationStatus.WITHDRAWN, None, "before"),
 ])
 async def test_application_decision_integrity(session, records, status, feedback, decided):
     submitted = datetime.now(timezone.utc)

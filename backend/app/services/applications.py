@@ -111,6 +111,31 @@ async def submit_application(session, user_id, team_id, data):
 
 
 @workflow_transaction
+async def withdraw_application(session, user_id, application_id):
+    team_id = await session.scalar(
+        select(Application.team_id).where(Application.id == application_id)
+    )
+    if team_id is None:
+        raise HTTPException(status_code=404, detail="Application not found")
+    profile = await student_profile(session, user_id)
+    team = await locked_team(session, team_id)
+    await require_leader(session, team, profile.id)
+    application = await session.scalar(
+        select(Application)
+        .where(Application.id == application_id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )
+    if application.status != ApplicationStatus.PENDING or team.status != TeamStatus.LOCKED:
+        raise HTTPException(status_code=409, detail="Application is not pending or team is not locked")
+    application.status = ApplicationStatus.WITHDRAWN
+    application.decided_at = max(datetime.now(timezone.utc), application.submitted_at)
+    team.status = TeamStatus.FORMING
+    await session.flush()
+    return await application_view(session, application.id)
+
+
+@workflow_transaction
 async def decide_application(session, supervisor_id, application_id, approve, feedback):
     reference = (await session.execute(select(Application.team_id, Application.topic_id).where(Application.id == application_id))).one_or_none()
     if reference is None:

@@ -48,6 +48,8 @@ Submitting an application sets the team to `LOCKED` and freezes its accepted ros
 
 Pending applications do not consume supervisor capacity. Reducing a quota below the number of already approved teams is rejected. Row locking is preferred over an unprotected read-then-write counter because it serializes decisions affecting the same supervisor while allowing other supervisors' decisions to proceed independently. Database constraints remain necessary as an additional integrity boundary.
 
+The accepted team leader can withdraw a `PENDING` application while the team is `LOCKED`. Withdrawal locks team then application, sets `WITHDRAWN` with its completion time and returns the team to `FORMING`. It neither changes topic allocation nor takes the quota lock: no quota read/write is needed. A supervisor decision already takes the same team lock before the application lock, so either transition finishes first and the other receives 409. History and submission snapshots remain available under existing access rules. Resubmission creates a new application; repeating withdrawal of the old one cannot unlock the new roster.
+
 ### Failures and retries
 
 The sequence diagrams show successful requests and significant authorization, capacity, and transaction failures. They assume that referenced resources exist; 404 handling is described above to keep the interaction diagrams readable. On a database timeout or transaction abort, the service rolls back and returns 503. Clients reload the current resource before deciding whether to retry. An interrupted response after commit is ambiguous to the client; a repeated operation must not create a second membership or allocation, and may return 409 for an already completed transition. No automatic retry loop is assumed.
@@ -79,4 +81,4 @@ The ER diagram and its SVG export share one source model. The [database design](
 
 ## Editing and Exporting
 
-Edit the `.mmd` source first and regenerate its same-name `.svg` export. Older diagrams use Mermaid 11.16.1; the current deployment, ER and invitation/application state exports use Mermaid 12.4.1 (CLI 12.2.0). Open the source in a Mermaid-compatible editor, or use Mermaid CLI with `mmdc -i system_context.mmd -o system_context.svg`. Review rendered labels and arrows before committing both files. SVG edits alone are not the source of truth.
+Edit the `.mmd` source first and regenerate its same-name `.svg` export. Older diagrams use Mermaid 11.16.1; the current deployment, ER and state exports use Mermaid 12.4.1 (CLI 12.2.0). Open the source in a Mermaid-compatible editor, or use Mermaid CLI with `mmdc -i system_context.mmd -o system_context.svg`. Review rendered labels and arrows before committing both files. SVG edits alone are not the source of truth.

@@ -31,7 +31,7 @@ Skill proficiency and research interests use shared catalogs so matching compare
 
 ## Database Constraints
 
-Diagram fields are required unless stated otherwise. GPA, biography, and methodology preferences are optional. Application feedback is optional except for a rejection; `decided_at` is null while an application is pending and required after a decision. PostgreSQL timestamps use time zone information; the API serializes them in UTC.
+Diagram fields are required unless stated otherwise. GPA, biography, and methodology preferences are optional. Application feedback is optional except for a rejection; `decided_at` is null while an application is pending and required after a decision or withdrawal. PostgreSQL timestamps use time zone information; the API serializes them in UTC.
 
 | Entity | Planned database enforcement |
 |---|---|
@@ -46,11 +46,11 @@ Diagram fields are required unless stated otherwise. GPA, biography, and methodo
 | `TOPIC`, `TEAM` | `CHECK (max_team_size BETWEEN 1 AND 3)` and nonempty title/name; allowed status values. Default capacity is 3; a solo student is a valid team. |
 | `TEAM_MEMBER` | Unique `(team_id, profile_id)`; partial unique index on `profile_id` where `invitation_status = 'ACCEPTED'`; allowed invitation and development-role values. |
 | `APPLICATION` | Partial unique index on `(team_id, topic_id)` where status is `PENDING` or `APPROVED`; a partial unique index on `team_id` where status is `PENDING`; separate partial unique indexes on `team_id` and `topic_id` where status is `APPROVED`. Justification is nonempty. A rejection requires nonempty feedback. |
-| `APPLICATION` timestamps | `PENDING` requires no decision time; `APPROVED` and `REJECTED` require `decided_at >= submitted_at`. |
+| `APPLICATION` timestamps | `PENDING` requires no decision time; `APPROVED`, `REJECTED` and `WITHDRAWN` require `decided_at >= submitted_at`. |
 
 The ER `UK` markers identify individually unique columns; composite and partial uniqueness is defined in this table, not by marking every participating column as individually unique. For email and catalog names, the marker represents case-insensitive uniqueness implemented by a functional index.
 
-Accepted-membership uniqueness prevents a student from belonging to two teams while allowing pending invitations from different teams. Application indexes ensure one approved topic per team and one approved team per topic. A rejected team/topic pair may be submitted again as a new application; an existing pending or approved pair cannot be duplicated.
+Accepted-membership uniqueness prevents a student from belonging to two teams while allowing pending invitations from different teams. Application indexes ensure one approved topic per team and one approved team per topic. A rejected or withdrawn team/topic pair may be submitted again as a new application; an existing pending or approved pair cannot be duplicated.
 
 ## Transactional Invariants
 
@@ -65,17 +65,18 @@ Foreign keys and row-level checks cannot count accepted team members or compare 
 | Submit application | Lock `TEAM`, then `TOPIC`. Verify the caller is the accepted leader, the team is `FORMING`, the topic is `AVAILABLE`, and the accepted roster is nonempty and within both maximum sizes. Insert a `PENDING` application and set the team to `LOCKED` atomically. |
 | Approve application | Lock `SUPERVISOR_PROFILE`, then `TEAM`, then `TOPIC`, then `APPLICATION`. Verify topic ownership, pending application, `LOCKED` team, valid accepted roster, available topic, and approved-team count below quota. Set application to `APPROVED`, topic to `ALLOCATED`, and team to `APPROVED` atomically. |
 | Reject application | Lock `SUPERVISOR_PROFILE`, then `TEAM`, then `TOPIC`, then `APPLICATION`. Verify ownership, pending status, and `LOCKED` team; save `REJECTED`, nonempty feedback, and decision time, and return the team to `FORMING` atomically. |
+| Withdraw application | Lock `TEAM`, then `APPLICATION`. Verify the accepted leader, `PENDING` application and `LOCKED` team. Set `WITHDRAWN` with completion time and return the team to `FORMING` atomically; preserve snapshot and topic/quota state. |
 | Change quota | Lock `SUPERVISOR_PROFILE`; count its approved teams after obtaining the lock. Reject a negative quota or one below the current approved-team count. |
 
 All membership changes take the student profile lock before the team lock. Approval and quota updates use the same supervisor profile row as their coordination point. Team capacity edits take the team lock, require `FORMING` status, and cannot reduce the maximum below its accepted-member count. Changes to an available topic's capacity take its topic lock; approval checks the current value. Code must not acquire these locks in the reverse order. When an operation needs multiple rows of the same kind, lock them in ascending primary-key order.
 
 A team leader must have an `ACCEPTED` membership in that team. Every team has one leader; pending, declined or departed membership records do not satisfy this rule. Team creation ensures the leader and membership exist together. Only ordinary members may leave. Leadership transfer and leader-initiated member removal remain outside this workflow; future implementations must preserve leader membership and use the same locking protocol.
 
-`FORMING` teams can receive accepted members and allow ordinary members to leave. Submitting an application freezes the roster as `LOCKED`; no membership can be accepted or left in a locked or approved team. In the initial workflow a team submits one pending application at a time, enforced by both the team transaction and a partial unique index. After rejection it returns to `FORMING`, can change its roster within capacity, and can apply again. Successful approval makes both the roster and allocation final for that workflow.
+`FORMING` teams can receive accepted members and allow ordinary members to leave. Submitting an application freezes the roster as `LOCKED`; no membership can be accepted or left in a locked or approved team. A team submits one pending application at a time, enforced by both the team transaction and a partial unique index. After rejection or leader withdrawal it returns to `FORMING`, can change its roster within capacity, and can apply again. Successful approval makes both the roster and allocation final for that workflow.
 
 Quota counts are derived from `APPROVED` applications joined to topics through `supervisor_id`; no separate mutable allocation counter is stored. Supervisor ownership cannot be reassigned during the initial workflow. Pending applications consume no quota. A rejected decision consumes no quota. A topic or team already allocated to another approved application returns a conflict.
 
-Archived topics reject new applications and approval; existing pending applications remain available to their supervisor for rejection with feedback. An allocated topic cannot be archived or reopened in the initial workflow. Changing an approved allocation later requires an explicit administrative workflow that takes the supervisor lock and updates all affected records atomically.
+Archived topics reject new applications and approval; existing pending applications remain available to their supervisor for rejection with feedback or their accepted team leader for withdrawal. An allocated topic cannot be archived or reopened in the initial workflow. Changing an approved allocation later requires an explicit administrative workflow that takes the supervisor lock and updates all affected records atomically.
 
 No state change is committed after a failed capacity, quota, ownership, or status check. A repeated acceptance or approval cannot create another membership or allocation. API conflict and retry behavior follows the [sequence design notes](diagrams/README.md#failures-and-retries).
 
@@ -112,7 +113,7 @@ Database constraint checks run against a migrated PostgreSQL test database. Back
 | FR-01, FR-02 | Duplicate email with different casing is rejected; one profile per student; unknown skill IDs and proficiency outside 1–5 are rejected; profile ownership is enforced. |
 | FR-03, FR-04, FR-05 | Interests, prerequisite skills, and desired roles round-trip through their shared catalogs without duplicate associations. |
 | FR-06 | Leader membership is created atomically; concurrent invitations to two teams allow at most one acceptance; competing acceptances for the last place cannot overfill a team. |
-| FR-07 | Duplicate active applications are rejected; only the owning supervisor decides; approved team/topic uniqueness holds; rejected applications keep feedback and permit a later submission. |
+| FR-07 | Duplicate active applications are rejected; only the owning supervisor approves/rejects; only the accepted leader withdraws pending applications; approved team/topic uniqueness holds; rejected/withdrawn applications remain in history and permit a later submission. |
 | FR-08 | Two concurrent approvals for one remaining supervisor slot produce one approval and one conflict; simultaneous quota reduction cannot invalidate an approved allocation. |
 | Supporting reliability constraints | A failure before commit leaves no partial membership or allocation; locked rosters cannot change; database errors roll back the entire operation. |
 
@@ -139,3 +140,9 @@ The database trigger `application_snapshot_immutable` rejects changes to snapsho
 Migration `0007` extends the `TEAM_MEMBER.invitation_status` check with `LEFT`. Existing values, row identifiers and the partial unique index for accepted membership are preserved. Only accepted members count toward capacity or current membership. A departed student can create or join another team, but the existing unique `(team_id, profile_id)` retains the original row and prevents re-invitation to the same team. `DECLINED` and `LEFT` are terminal in this workflow.
 
 Departure requires an accepted nonleader, a `FORMING` team and no pending or approved application, checked after the team lock. Submission uses that same team lock; accepting another team's invitation uses the same student profile lock. Concurrent operations therefore observe one committed order. Rejection permits later departure; previous submission snapshots retain the former member, while current application/team access requires current accepted membership. Downgrade to `0006` refuses while any `LEFT` row exists, preserving history rather than silently rewriting or deleting departed memberships.
+
+## Pending application withdrawal
+
+Migration `0008` widens `APPLICATION.status` from VARCHAR(8) to VARCHAR(9) and updates its allowed-value and completion-time checks for `WITHDRAWN`. Existing applications and the active/approved partial indexes remain unchanged. `decided_at` records completion time for either a supervisor decision or leader withdrawal; status distinguishes the actor and outcome. Withdrawal does not fabricate supervisor feedback or alter the submission snapshot.
+
+The transaction takes the team lock before the application lock, matching their relative order in supervisor decisions. It acquires no quota/topic lock because it neither allocates nor releases an approved place. After locking, both `PENDING` and `LOCKED` must still hold. A completed decision or repeated withdrawal returns 409; in particular a stale withdrawal cannot unlock a later application. Withdrawal remains possible with an archived topic or exhausted quota. A later submission creates a distinct snapshot. Downgrade to `0007` refuses while WITHDRAWN records exist rather than rewriting history; otherwise it restores the previous checks and column width.
