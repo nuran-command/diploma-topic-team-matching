@@ -29,8 +29,16 @@ class Credentials(PasswordInput):
         return value.lower()
 
 
-class ActivationRequest(PasswordInput):
+class TokenPasswordInput(PasswordInput):
     token: Annotated[str, StringConstraints(min_length=43, max_length=43, pattern=r"^[A-Za-z0-9_-]{43}$")] = Field(repr=False, json_schema_extra={"writeOnly": True})
+
+
+class ActivationRequest(TokenPasswordInput):
+    pass
+
+
+class PasswordResetRequest(TokenPasswordInput):
+    pass
 
 
 class RegisterRequest(Credentials):

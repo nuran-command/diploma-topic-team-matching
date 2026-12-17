@@ -8,8 +8,9 @@ from app.core.config import settings
 from app.core.security import create_access_token, hash_password, verify_password
 from app.models import User
 from app.models.enums import UserRole
-from app.schemas.auth import ActivationRequest, Credentials, RegisterRequest, TokenOut, UserOut
+from app.schemas.auth import ActivationRequest, Credentials, PasswordResetRequest, RegisterRequest, TokenOut, UserOut
 from app.services.activation import activate_account
+from app.services.password_reset import reset_password
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
 dummy_password_hash = hash_password("invalid-credentials-placeholder")
@@ -47,7 +48,7 @@ async def login(data: Credentials, session: Session):
             detail="Invalid email or password",
             headers={"WWW-Authenticate": "Bearer"},
         )
-    return TokenOut(access_token=create_access_token(user.id))
+    return TokenOut(access_token=create_access_token(user.id, user.auth_version))
 
 
 @router.get("/me", response_model=UserOut)
@@ -58,4 +59,10 @@ async def me(user: CurrentUser):
 @router.post("/activate", status_code=204)
 async def activate(data: ActivationRequest, session: Session):
     await activate_account(session, data)
+    return Response(status_code=204, headers={"Cache-Control": "no-store"})
+
+
+@router.post("/reset-password", status_code=204)
+async def complete_password_reset(data: PasswordResetRequest, session: Session):
+    await reset_password(session, data)
     return Response(status_code=204, headers={"Cache-Control": "no-store"})

@@ -11,6 +11,10 @@ erDiagram
         string hashed_password
         string activation_token_hash UK "Nullable SHA-256 digest"
         datetime activation_expires_at "Nullable; paired with digest"
+        string password_reset_token_hash UK "Nullable SHA-256 digest"
+        datetime password_reset_expires_at "Nullable; paired with digest"
+        datetime password_reset_issued_at "Last issuance for cooldown"
+        int auth_version "Nonnegative; revokes old JWTs"
         string role "STUDENT | SUPERVISOR | DEPARTMENT_ADMIN"
         string full_name
         datetime created_at

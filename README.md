@@ -374,6 +374,14 @@ Apply migration `0005` before using activation (Compose startup runs Alembic aut
 
 Only `DEPARTMENT_ADMIN` can issue/reissue tokens (401 without credentials, 403 for other/revoked roles). Missing accounts return 404; active/non-imported accounts return 409. Unknown, expired, superseded or consumed activation tokens share a generic 400 response. Invalid payloads return 422; transaction failures return 503. Actual account-role changes revoke outstanding activation tokens; same-role no-op assignments do not. Administrator rights are rechecked under the existing role-management lock, and issuance/activation serialize on the target user row. Activation leaves student profiles, confirmed programs, supervisor quotas and roles unchanged. This flow does not provide password reset for active accounts.
 
+#### Active Account Password Recovery
+
+Apply migration `0009` (Compose runs Alembic automatically). After verifying the owner's identity and private delivery channel, a department administrator calls `POST /api/v1/admin/users/{user_id}/password-reset` with `{"identity_confirmed": true}`. The response contains `user_id`, a one-time `reset_token` and `expires_at`. Deliver the token privately to that owner. This administrator-assisted pilot flow supports active accounts of all three roles; pending imports continue to use activation. SMTP and automatic mailbox verification are not configured.
+
+The owner calls `POST /api/v1/auth/reset-password` with `{"token": "<reset_token>", "password": "<new_password>"}` without a JWT. Tokens expire in 30 minutes; only their SHA-256 digests are stored. Reissuance invalidates the previous token and has a persistent 60-second per-account cooldown (429 with `Retry-After`). Success returns 204, consumes the token and revokes all older JWTs for that account atomically. Log in normally with the new password. Profiles, programs, roles and allocations remain unchanged. Both successful responses use `Cache-Control: no-store`.
+
+Unknown, expired, superseded or consumed tokens share a generic 400 error. Role changes revoke pending recovery tokens. Full validation, delivery, concurrency and downgrade rules are in [password recovery](docs/password_recovery.md). Frontend integration remains separate.
+
 #### Student Profiles and Skill/Interest Catalogs
 
 | Method and path | Access | Result |

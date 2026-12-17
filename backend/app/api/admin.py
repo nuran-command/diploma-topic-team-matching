@@ -3,10 +3,11 @@ from typing import Annotated
 from fastapi import APIRouter, Path, Response
 
 from app.api.dependencies import DepartmentAdmin, Session
-from app.schemas.admin import ActivationIssue, ActivationTokenOut, RoleChange, StaffUserCreate
+from app.schemas.admin import ActivationIssue, ActivationTokenOut, PasswordResetIssue, PasswordResetTokenOut, RoleChange, StaffUserCreate
 from app.schemas.auth import UserOut
 from app.services.roles import change_user_role, create_staff_user
 from app.services.activation import issue_activation
+from app.services.password_reset import issue_password_reset
 
 router = APIRouter(prefix="/admin/users", tags=["User administration"])
 UserId = Annotated[int, Path(gt=0, le=2147483647)]
@@ -26,3 +27,9 @@ async def assign_role(user_id: UserId, data: RoleChange, session: Session, admin
 async def create_activation(user_id: UserId, data: ActivationIssue, session: Session, admin: DepartmentAdmin, response: Response):
     response.headers["Cache-Control"] = "no-store"
     return await issue_activation(session, admin.id, user_id)
+
+
+@router.post("/{user_id}/password-reset", response_model=PasswordResetTokenOut)
+async def create_password_reset(user_id: UserId, data: PasswordResetIssue, session: Session, admin: DepartmentAdmin, response: Response):
+    response.headers["Cache-Control"] = "no-store"
+    return await issue_password_reset(session, admin.id, user_id)

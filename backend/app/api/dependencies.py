@@ -26,11 +26,11 @@ async def get_current_user(
     if credentials is None:
         raise unauthorized
     try:
-        user_id = decode_access_token(credentials.credentials)
+        user_id, auth_version = decode_access_token(credentials.credentials)
     except (jwt.InvalidTokenError, ValueError, TypeError, OverflowError):
         raise unauthorized
     user = await session.get(User, user_id)
-    if user is None:
+    if user is None or user.auth_version != auth_version:
         raise unauthorized
     return user
 

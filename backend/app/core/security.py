@@ -25,7 +25,7 @@ def verify_password(password: str, hashed_password: str) -> bool:
         return False
 
 
-def create_access_token(user_id: int) -> str:
+def create_access_token(user_id: int, auth_version: int = 0) -> str:
     now = datetime.now(timezone.utc)
     return jwt.encode(
         {
@@ -35,13 +35,14 @@ def create_access_token(user_id: int) -> str:
             "iss": settings.JWT_ISSUER,
             "aud": settings.JWT_AUDIENCE,
             "token_type": "access",
+            "ver": auth_version,
         },
         signing_key(),
         algorithm="HS256",
     )
 
 
-def decode_access_token(token: str) -> int:
+def decode_access_token(token: str) -> tuple[int, int]:
     claims = jwt.decode(
         token,
         signing_key(),
@@ -51,6 +52,7 @@ def decode_access_token(token: str) -> int:
         options={"require": ["sub", "iat", "exp", "iss", "aud", "token_type"]},
     )
     subject = claims["sub"]
+    version = claims.get("ver", 0)
     if (
         not isinstance(subject, str)
         or not subject.isascii()
@@ -61,6 +63,8 @@ def decode_access_token(token: str) -> int:
         or type(claims["iat"]) is not int
         or type(claims["exp"]) is not int
         or claims["exp"] <= claims["iat"]
+        or type(version) is not int
+        or not 0 <= version <= 2147483647
     ):
         raise jwt.InvalidTokenError("Invalid access token claims")
-    return int(subject)
+    return int(subject), version
