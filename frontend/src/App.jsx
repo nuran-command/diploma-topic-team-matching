@@ -4,15 +4,17 @@ import { Login, Accounts } from './Access';
 import { Profile, Topics } from './Discovery';
 import { Supervisors, SupervisorProfile } from './Supervisors';
 import { Team, Applications, Department } from './Workflow';
+import { Overview } from './Overview';
 import './style.css';
 
 const menus = {
-  STUDENT: ['Topics', 'Supervisors', 'Team', 'Applications', 'Profile'],
-  SUPERVISOR: ['Applications', 'Topics', 'Profile'],
+  STUDENT: ['Overview', 'Topics', 'Supervisors', 'Team', 'Applications', 'Profile'],
+  SUPERVISOR: ['Overview', 'Applications', 'Topics', 'Profile'],
   DEPARTMENT_ADMIN: ['Department', 'Accounts'],
 };
 
 const icons = {
+  Overview: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
   Topics: 'M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14',
   Team: 'M15 21v-2a6 6 0 00-12 0v2M9 10a4 4 0 100-8 4 4 0 100 8M16 4a4 4 0 010 7m1 3q5 1 5 7',
   Supervisors: 'M1 8l11-5 11 5-11 5zM5 10v7q7 5 14 0v-7m3-1v8',
@@ -97,7 +99,7 @@ function Heading({ page, user }) {
           AITU / {student ? 'Student' : user.role === 'SUPERVISOR' ? 'Supervisor' : 'Department'}{' '}
           workspace
         </span>
-        <h1>{page}</h1>
+        <h1>{page === 'Overview' ? 'Welcome, ' + user.full_name.split(' ')[0] : page}</h1>
         {description && <p>{description}</p>}
       </div>
       {art && <img src={'/art/' + page.toLowerCase() + '.svg'} alt="" />}
@@ -153,6 +155,7 @@ export default function App({ initial }) {
   const home = { STUDENT: 'Topics', SUPERVISOR: 'Applications', DEPARTMENT_ADMIN: 'Department' };
   const page = menu.includes(view.page) ? view.page : home[user.role];
   const Page = {
+    Overview,
     Profile: user.role === 'SUPERVISOR' ? SupervisorProfile : Profile,
     Topics,
     Team,
