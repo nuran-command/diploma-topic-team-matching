@@ -17,7 +17,7 @@ For an offline review, open `index.html` and use the tabs or clickable areas to 
 - `screens/05-supervisor.svg` — application review queue and supervision capacity.
 - `screens/06-administrator.svg` — department allocation and supervisor quotas.
 - `screens/07-applications.svg` — student application timeline and feedback.
-- `screens/08-student-profile.svg` — full-stack role, skills and interests.
+- `screens/08-student-profile.svg` — development role, skills and interests.
 - `screens/09-sign-in.svg` — university sign-in and activation entry.
 - `screens/10-link-account.svg` — first Microsoft Entra ID connection.
 - `screens/11-application-review.svg` — supervisor decision and applicant roster.
