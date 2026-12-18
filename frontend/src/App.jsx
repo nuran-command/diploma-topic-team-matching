@@ -6,15 +6,110 @@ import { Team, Applications, Department } from './Workflow';
 import './style.css';
 
 const menus = {
-  STUDENT: ['Topics', 'Profile', 'Team', 'Applications'],
+  STUDENT: ['Topics', 'Team', 'Applications', 'Profile'],
   SUPERVISOR: ['Applications', 'Topics'],
   DEPARTMENT_ADMIN: ['Department', 'Accounts'],
 };
 
-export default function App() {
-  const [session, setSession] = useState(null);
-  const [active, navigate] = useState('');
-  const [notice, setNotice] = useState('');
+const icons = {
+  Topics: 'M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14',
+  Team: 'M15 21v-2a6 6 0 00-12 0v2M9 10a4 4 0 100-8 4 4 0 100 8M16 4a4 4 0 010 7m1 3q5 1 5 7',
+  Applications: 'M5 2h10l5 5v15H5zM14 2v6h6M9 12h7M9 16h5',
+  Accounts: 'M12 21H2v-2q0-6 7-6l4 1M9 10a4 4 0 100-8 4 4 0 100 8M18 12v9m-4-4h8',
+  Department: 'M3 21h18M5 21V10m7 11V10m7 11V10M2 7l10-5 10 5z',
+  exit: 'M10 3H3v18h7m-1-9h13m-5-5 5 5-5 5',
+};
+function Icon({ name }) {
+  return (
+    <svg
+      width="21"
+      height="21"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.75"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d={icons[name]} />
+    </svg>
+  );
+}
+
+function Account({ user, page, navigate }) {
+  const initials = user.full_name
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((word) => word[0])
+    .join('');
+  const content = (
+    <>
+      <span className="avatar">{initials}</span>
+      <span>
+        {user.full_name}
+        <small>
+          {user.role === 'DEPARTMENT_ADMIN'
+            ? 'Department admin'
+            : user.role === 'SUPERVISOR'
+              ? 'Supervisor'
+              : 'Student profile'}
+        </small>
+      </span>
+    </>
+  );
+  return user.role !== 'STUDENT' ? (
+    <div className="account">{content}</div>
+  ) : (
+    <button
+      className="account"
+      aria-label="Profile"
+      aria-current={page === 'Profile' ? 'page' : undefined}
+      onClick={() => navigate('Profile')}
+    >
+      {content}
+    </button>
+  );
+}
+
+function Heading({ page, user }) {
+  const student = user.role === 'STUDENT';
+  const description = {
+    Applications: student
+      ? 'Track your submissions and read supervisor feedback.'
+      : 'Review each team before making a decision.',
+    Profile: student
+      ? 'Your skills and interests shape your recommendations.'
+      : 'Introduce your research to potential teams.',
+    Team: 'Review invitations and build your team.',
+    Topics: student
+      ? 'Explore projects or compare matches for yourself and your team.'
+      : 'Publish projects and manage your own topics.',
+  }[page];
+  const art = ['Profile', 'Applications'].includes(page);
+  return (
+    <header className={art ? 'page-head illustrated' : 'page-head'}>
+      <div>
+        <span className="eyebrow">
+          AITU / {student ? 'Student' : user.role === 'SUPERVISOR' ? 'Supervisor' : 'Department'}{' '}
+          workspace
+        </span>
+        <h1>{page}</h1>
+        {description && <p>{description}</p>}
+      </div>
+      {art && <img src={'/art/' + page.toLowerCase() + '.svg'} alt="" />}
+    </header>
+  );
+}
+
+export default function App({ initial }) {
+  const [session, setSession] = useState(initial.session || null);
+  const [pendingLink, setPendingLink] = useState(initial.link);
+  const [view, setView] = useState({ page: '', revision: 0 });
+  function navigate(page, options = {}) {
+    setView({ page, options, revision: 0 });
+  }
+  const [notice, setNotice] = useState(initial.notice || '');
   function logout(message) {
     setSession(null);
     navigate('');
@@ -22,51 +117,98 @@ export default function App() {
   }
   const api = useMemo(
     () =>
-      createClient(session?.token, () => {
-        setSession((current) => (current === session ? null : current));
-        setNotice('Your session expired. Sign in again.');
-      }),
-    [session],
+      createClient(
+        session?.token,
+        () => {
+          setSession((current) => (current === session ? null : current));
+          setNotice('Your session expired. Sign in again.');
+        },
+        (conflict) => {
+          setView((current) =>
+            current.page === view.page
+              ? { ...current, revision: current.revision + 1, conflict }
+              : current,
+          );
+        },
+      ),
+    [session, view.page],
   );
   if (!session)
     return (
       <Login
         notice={notice}
+        pendingLink={pendingLink}
         onLogin={(value) => {
           navigate('');
+          setPendingLink(null);
           setSession(value);
         }}
       />
     );
   const { user } = session;
   const menu = menus[user.role];
-  const page = menu.includes(active) ? active : menu[0];
-  const Page = { Profile, Topics, Team, Applications, Department, Accounts }[
-    page
-  ];
+  const home = { STUDENT: 'Topics', SUPERVISOR: 'Applications', DEPARTMENT_ADMIN: 'Department' };
+  const page = menu.includes(view.page) ? view.page : home[user.role];
+  const Page = {
+    Profile,
+    Topics,
+    Team,
+    Applications,
+    Department,
+    Accounts,
+  }[page];
   return (
     <div className="shell">
       <aside>
-        <strong>AITU / Diploma projects</strong>
+        <div className="brand">
+          <span className="mark" aria-hidden="true">
+            DC
+          </span>
+          Diploma Connect
+        </div>
         <nav aria-label="Workspace">
-          {menu.map((name) => (
-            <button
-              key={name}
-              aria-current={page === name ? 'page' : undefined}
-              onClick={() => navigate(name)}
-            >
-              {name}
-            </button>
-          ))}
+          {menu
+            .filter((name) => name !== 'Profile')
+            .map((name) => (
+              <button
+                key={name}
+                aria-current={page === name ? 'page' : undefined}
+                onClick={() => navigate(name)}
+              >
+                <Icon name={name} />
+                {name}
+              </button>
+            ))}
         </nav>
-        <button onClick={() => logout('')}>Sign out</button>
+        <div className="sidebar-foot">
+          <img src="/art/campus.svg" className="skyline" alt="" />
+          <button className="leave" onClick={() => logout('')}>
+            <Icon name="exit" />
+            Sign out
+          </button>
+          <Account {...{ user, page, navigate }} />
+        </div>
       </aside>
       <main>
-        <header>
-          {user.full_name} · {user.role.toLowerCase().replaceAll('_', ' ')}
-        </header>
-        <h1>{page}</h1>
-        <Page key={page} api={api} user={user} navigate={navigate} />
+        <Heading {...{ page, user }} />
+        {view.conflict && (
+          <div role="alert" className="conflict">
+            {view.conflict.message} Review the latest data before trying again.
+            <button className="quiet" onClick={() => setView({ ...view, conflict: null })}>
+              Dismiss
+            </button>
+          </div>
+        )}
+        <Page
+          key={page === 'Applications' ? page : page + view.revision}
+          revision={view.revision}
+          clearConflict={() => setView((current) => ({ ...current, conflict: null }))}
+          api={api}
+          user={user}
+          navigate={navigate}
+          options={view.options || {}}
+          conflict={view.conflict}
+        />
       </main>
     </div>
   );
