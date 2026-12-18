@@ -3,6 +3,7 @@ import { createClient } from './api';
 import { Login, Accounts } from './Access';
 import { Profile, Topics } from './Discovery';
 import { Supervisors, SupervisorProfile } from './Supervisors';
+import { Catalogs, ImportAccounts } from './Administration';
 import { Team, Applications, Department } from './Workflow';
 import { Overview } from './Overview';
 import './style.css';
@@ -10,7 +11,7 @@ import './style.css';
 const menus = {
   STUDENT: ['Overview', 'Topics', 'Supervisors', 'Team', 'Applications', 'Profile'],
   SUPERVISOR: ['Overview', 'Applications', 'Topics', 'Profile'],
-  DEPARTMENT_ADMIN: ['Department', 'Accounts'],
+  DEPARTMENT_ADMIN: ['Department', 'Accounts', 'Catalogs', 'Import CSV'],
 };
 
 const icons = {
@@ -21,6 +22,8 @@ const icons = {
   Applications: 'M5 2h10l5 5v15H5zM14 2v6h6M9 12h7M9 16h5',
   Accounts: 'M12 21H2v-2q0-6 7-6l4 1M9 10a4 4 0 100-8 4 4 0 100 8M18 12v9m-4-4h8',
   Department: 'M3 21h18M5 21V10m7 11V10m7 11V10M2 7l10-5 10 5z',
+  Catalogs: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
+  'Import CSV': 'M12 16V2m-5 5 5-5 5 5M3 14v7h18v-7',
   exit: 'M10 3H3v18h7m-1-9h13m-5-5 5 5-5 5',
 };
 function Icon({ name }) {
@@ -163,6 +166,8 @@ export default function App({ initial }) {
     Department,
     Accounts,
     Supervisors,
+    Catalogs,
+    'Import CSV': ImportAccounts,
   }[page];
   return (
     <div className="shell">
