@@ -48,7 +48,7 @@
 ---
 
 ## 4. Proposed Technology Stack
-- **Frontend:** React.js, TypeScript / JavaScript, Vite, Tailwind CSS, Axios, React Router
+- **Frontend:** React, JavaScript, Vite, CSS, Fetch API, Playwright
 - **Backend:** Python (FastAPI), Pydantic v2, SQLAlchemy, Uvicorn
 - **Database:** PostgreSQL 16 (Relational schema for student profiles, technical skills, topics, and team memberships)
 - **Intelligent Engine:** Deterministic cosine similarity and weighted multi-criteria ranking implemented in Python
@@ -543,17 +543,61 @@ docker compose run --rm -e TEST_DATABASE_URL=postgresql+asyncpg://postgres:postg
 
 The database and endpoint tests share PostgreSQL fixtures and roll back their inserted records. Concurrent checks use independent connections in temporary schemas that they remove afterwards. Topic tests cover ownership, filters, associations, and statuses; quota/statistics tests cover approved, pending, and rejected applications. Workflow tests exercise the full API scenario, rejection/reapplication, locked rosters, ownership, and rollback after simulated database failures. Concurrency tests confirm PostgreSQL lock waits before releasing competing requests, covering one student/two teams, the last team place, submission versus acceptance, duplicate submission/approval, topic uniqueness, and quota edits racing with approval. Matching tests check hand-calculated scores, complementarity, empty profiles, eligibility, explanations, and repeated 500-candidate timings. Run `pytest tests/test_matching.py tests/test_recommendations.py -s` to see timings. Without `TEST_DATABASE_URL`, integration tests are skipped; smoke, pure matching, and configuration checks still run. Tests use a dedicated signing key.
 
-#### Frontend Build & Type Validation
+#### DC — Diploma Connect
+
+Open the [editable Figma prototype](https://www.figma.com/design/V6QzCMHVZXtygwqhlHIbJo?node-id=2-2) or [offline design viewer](design/README.md). In the app, students start in Topics and supervisors start in Applications. Overview shows current recommendations or the pending queue and available capacity. Open your profile from the bottom of the sidebar.
+
+#### University sign-in with Microsoft Entra ID
+
+The existing activation and password flow stays available. For Microsoft sign-in, register a **single-tenant Web application** in the university tenant. Use a Web redirect URI equal to the frontend root, including the final slash. For local development use `http://localhost:5173/`. Use HTTPS in deployment. Leave implicit grant disabled.
+
+Configure `ENTRA_TENANT_ID`, `ENTRA_CLIENT_ID`, `ENTRA_CLIENT_SECRET` (the secret value) and `ENTRA_REDIRECT_URI` in the backend environment. Never commit secrets or expose them through Vite. Run `python -m alembic upgrade head` before starting the API. Compose applies migrations on startup. Without the four settings, the Microsoft button explains how to use the password form.
+
+The first Microsoft sign-in requires the password of an already activated department account. The server stores a unique tenant ID and object ID pair. It reads the role from the local account. Email and display names cannot grant access. Subsequent logins use the linked identity. The browser discards the authorization fragment and uses the application's usual in-memory session.
+
+For acceptance testing, sign in once with an activated test account, confirm the link, sign out and repeat the Microsoft flow. Verify the same role opens without another local password prompt. The automated tests simulate Microsoft responses and cannot verify university tenant settings. See Microsoft's [authorization code flow](https://learn.microsoft.com/en-us/entra/identity-platform/v2-oauth2-auth-code-flow) and [claims validation](https://learn.microsoft.com/en-us/entra/identity-platform/claims-validation).
+
+#### Frontend build and browser tests
+
+Run the build and isolated browser checks from the repository root with Node.js 22.
+
 ```bash
 cd frontend
+npm ci
 npm run build
+npx playwright install chromium
+npm test
 ```
+
+The [allocation scenario](frontend/tests/allocation.spec.js) uses the real API through the Vite proxy. It creates a program, accounts, topics and a team. It checks solo and full-team recommendations, the leader's application, supervisor review and the resulting department quota. The two account activation tests also write to the database. These three tests run only when `LOCAL_DEMO_TEST=1`.
+
+To run the full suite in PowerShell, first install the dependencies and browser as above. From the repository root in a fresh shell, use a disposable Compose project with ports 8000 and 55438 free. The cleanup command removes only that project's test volume.
+
+```powershell
+$project = "browser-" + [guid]::NewGuid().ToString("N")
+$env:SECRET_KEY = node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+$env:POSTGRES_PORT = "55438"
+$env:BACKEND_PORT = "8000"
+$env:DEMO_SEED_ENABLED = "true"
+try {
+    docker compose -p $project up --build --wait --wait-timeout 180 backend
+    if ($LASTEXITCODE -ne 0) { throw "Test API did not start" }
+    $env:LOCAL_DEMO_TEST = "1"
+    npm.cmd --prefix frontend test -- --workers=1
+    if ($LASTEXITCODE -ne 0) { throw "Browser tests failed" }
+} finally {
+    Remove-Item Env:LOCAL_DEMO_TEST -ErrorAction SilentlyContinue
+    docker compose -p $project down --volumes
+}
+```
+
+The [frontend workflow](.github/workflows/frontend.yml) runs the build and both groups of browser tests on Ubuntu 24.04 with a fresh Compose database.
 
 ---
 
 ## 8. Repository Structure
 
-Representative tracked structure (frontend subfolders will grow during interface implementation):
+Representative tracked structure
 
 ```text
 .
@@ -604,7 +648,7 @@ Representative tracked structure (frontend subfolders will grow during interface
 ```
 
 ### Repository Pillars
-1. **Source Code:** Application code organized by component in `backend/app/` (FastAPI core, models, api, services) and `frontend/src/` (current React entrypoints; interface integration remains open).
+1. **Source Code:** Application code organized by component in `backend/app/` (FastAPI core, models, api, services) and `frontend/src/` (React workspaces for students, supervisors and department administrators).
 2. **Documentation:** Academic and system documentation in `docs/` (`Diploma_Project_Proposal_and_Report_with_Survey.docx`, `literature_review.md`, `requirements.md`, `architecture_decisions.md`).
 3. **Diagrams:** System and database diagrams in `docs/diagrams/` with both editable source files (`.mmd`) and readable vector exports (`.svg`).
 4. **Tests:** Automated `pytest` checks in `backend/tests/` cover mathematical scoring, PostgreSQL/API integration, authorization, concurrency and demo data.
