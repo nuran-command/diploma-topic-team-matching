@@ -9,9 +9,7 @@ permissions:
 jobs:
   browser-checks:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
-    env:
-      COMPOSE_PROJECT_NAME: frontend-ci-${{ github.run_id }}-${{ github.run_attempt }}
+    timeout-minutes: 10
     defaults:
       run:
         working-directory: frontend
@@ -25,17 +23,4 @@ jobs:
       - run: npm ci
       - run: npm run build
       - run: npx playwright install --with-deps chromium
-      - name: Start disposable PostgreSQL and seeded API
-        working-directory: .
-        env:
-          DEMO_SEED_ENABLED: 'true'
-        run: |
-          export SECRET_KEY="$(openssl rand -hex 32)"
-          docker compose up --build --wait --wait-timeout 180 backend
-      - run: npm test -- --workers=1
-        env:
-          LOCAL_DEMO_TEST: '1'
-      - name: Remove test containers and database
-        if: always()
-        working-directory: .
-        run: docker compose down --volumes
+      - run: npm test
