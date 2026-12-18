@@ -26,7 +26,7 @@
 ## 2. Team Members & Supervisor
 - **Team Members:**
   - **Nurdan Zhanabaev** (Group: SE-2402) – *Backend Developer & System Architect*: System Architecture, Relational Database Modeling, API Development, Explainable Matching, Containerization and Backend Verification.
-  - **Yerasyl Gaziz** (Group: SE-2411) – *Full-stack Developer & UI/UX*: UI/UX prototyping, React implementation, API integration, Microsoft Entra ID sign-in, responsive layouts and browser testing.
+  - **Yerasyl Gaziz** (Group: SE-2411) – *Frontend Developer & UI/UX*: UI/UX Prototyping, Client-Side Implementation (React), API Client Integration, Responsive Layouts, Client Validation & Usability Testing.
 - **Supervisor:** Nurtas K. Nadirov
 
 ---
