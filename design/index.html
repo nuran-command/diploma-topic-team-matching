@@ -1,18 +1,259 @@
 <!doctype html>
 <html lang="en">
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>ThesisFlow · UI design review</title>
-<style>
-*{box-sizing:border-box}body{margin:0;background:#dfe6e8;color:#172e33;font-family:Arial,sans-serif}header{background:#fff;padding:18px 24px;border-bottom:1px solid #c8d5d8;display:flex;align-items:center;gap:24px;flex-wrap:wrap}h1{font-size:18px;margin:0}header p{font-size:12px;margin:5px 0 0;color:#687c80}nav{display:flex;gap:6px;flex-wrap:wrap}button{font:inherit;font-size:13px;padding:10px 13px;border:1px solid #dce4e5;border-radius:8px;background:#fff;color:#334f55;cursor:pointer}button[aria-pressed=true]{background:#147d73;color:#fff;border-color:#147d73}button:focus-visible,a:focus-visible{outline:3px solid #d79a24;outline-offset:3px}main{padding:24px}img{display:block;width:100%;max-width:1440px;height:auto;margin:0 auto;box-shadow:0 12px 40px #173a4320}footer{padding:0 24px 24px;font-size:13px;line-height:1.6;color:#4d676c}a{color:#147d73}#label{font-weight:bold}
-</style>
-<header><div><h1>ThesisFlow / Design review</h1><p>Desktop mockups · 1440 × 1000 · Illustrative data</p></div><nav aria-label="Select a design screen"></nav></header>
-<main><img id="screen" src="screens/01-dashboard.svg" alt="Student overview mockup"></main>
-<footer><span id="label">Student overview</span> · <a id="source" href="screens/01-dashboard.svg">Open SVG</a><br>Use the tabs to review screens. These are visual mockups, not a functioning application. Import the SVG files into Figma to edit their vector elements.</footer>
-<script>
-const screens=[['01-dashboard','Student overview'],['02-explore-topics','Explore topics'],['03-topic-details','Topic details'],['04-my-team','My team'],['05-supervisor','Supervisor'],['06-administrator','Administrator']];
-const nav=document.querySelector('nav');
-function show(id){const selected=screens.find(s=>s[0]===id)||screens[0];document.querySelector('#screen').src='screens/'+selected[0]+'.svg';document.querySelector('#screen').alt=selected[1]+' mockup';document.querySelector('#source').href='screens/'+selected[0]+'.svg';document.querySelector('#label').textContent=selected[1];nav.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.id===selected[0])));}
-screens.forEach(([id,label])=>{const b=document.createElement('button');b.textContent=label;b.dataset.id=id;b.addEventListener('click',()=>{location.hash=id;show(id)});nav.append(b)});window.addEventListener('hashchange',()=>show(location.hash.slice(1)));show(location.hash.slice(1));
-</script>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Diploma Connect · UI design review</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #e3eafa;
+      color: #172545;
+      font-family: Arial, sans-serif;
+    }
+    header {
+      background: #fff;
+      padding: 18px 24px;
+      border-bottom: 1px solid #c8d4eb;
+      display: flex;
+      align-items: center;
+      gap: 24px;
+      flex-wrap: wrap;
+    }
+    h1 {
+      font-size: 18px;
+      margin: 0;
+    }
+    header p {
+      font-size: 12px;
+      margin: 5px 0 0;
+      color: #536480;
+    }
+    nav {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    button {
+      font: inherit;
+      font-size: 13px;
+      padding: 10px 13px;
+      border: 1px solid #dce4f2;
+      border-radius: 8px;
+      background: #fff;
+      color: #314464;
+      cursor: pointer;
+    }
+    button[aria-pressed='true'] {
+      background: #2453db;
+      color: #fff;
+      border-color: #2453db;
+    }
+    button:focus-visible,
+    a:focus-visible {
+      outline: 3px solid #d79a24;
+      outline-offset: 3px;
+    }
+    main {
+      padding: 24px;
+    }
+    img {
+      display: block;
+      width: 100%;
+      max-width: 1440px;
+      height: auto;
+      margin: 0 auto;
+      box-shadow: 0 12px 40px #173a7420;
+    }
+    footer {
+      padding: 0 24px 24px;
+      font-size: 13px;
+      line-height: 1.6;
+      color: #475a79;
+    }
+    a {
+      color: #2453db;
+    }
+    #label {
+      font-weight: bold;
+    }
+    #stage {
+      position: relative;
+      max-width: 1440px;
+      margin: auto;
+      aspect-ratio: 1440/1000;
+    }
+    #targets a {
+      position: absolute;
+      border-radius: 7px;
+    }
+    #targets a:hover,
+    #targets a:focus-visible {
+      box-shadow: 0 0 0 2px #5988ff;
+      background: #5988ff1a;
+    }
+  </style>
+  <header>
+    <div>
+      <h1>Diploma Connect / Design review</h1>
+      <p>Desktop mockups · 1440 × 1000 · Illustrative data</p>
+    </div>
+    <nav aria-label="Select a design screen"></nav>
+  </header>
+  <main>
+    <div id="stage">
+      <img id="screen" src="screens/01-dashboard.svg" alt="Student overview mockup" />
+      <div id="targets"></div>
+    </div>
+  </main>
+  <footer>
+    <span id="label">Student overview</span> ·
+    <a id="source" href="screens/01-dashboard.svg">Open SVG</a><br />Use the tabs or click the
+    highlighted areas. This prototype uses sample data and never submits forms.
+  </footer>
+  <script>
+    const screens = [
+      ['01-dashboard', 'Student overview'],
+      ['02-explore-topics', 'Explore topics'],
+      ['03-topic-details', 'Topic details'],
+      ['04-my-team', 'My team'],
+      ['05-supervisor', 'Supervisor'],
+      ['06-administrator', 'Administrator'],
+      ['07-applications', 'Applications'],
+      ['08-student-profile', 'Student profile'],
+      ['09-sign-in', 'Sign in'],
+      ['10-link-account', 'Link Microsoft'],
+      ['11-application-review', 'Team review'],
+      ['12-activation', 'First sign-in'],
+    ];
+    const nav = document.querySelector('nav');
+    const links = {
+      1: [
+        [1190, 532, 188, 30, 2],
+        [1174, 422, 186, 42, 4],
+        [280, 574, 542, 216, 3],
+        [842, 574, 542, 216, 2],
+        [280, 238, 264, 116, 8],
+        [560, 238, 264, 116, 2],
+        [840, 238, 264, 116, 4],
+        [1120, 238, 264, 116, 7],
+        [16, 236, 208, 46, 2],
+        [16, 292, 208, 46, 4],
+        [16, 348, 208, 46, 7],
+        [12, 914, 216, 78, 8],
+        [20, 849, 190, 48, 9],
+      ],
+      2: [
+        [544, 390, 840, 216, 3],
+        [1210, 255, 150, 42, 3],
+        [16, 180, 208, 46, 1],
+        [16, 292, 208, 46, 4],
+        [16, 348, 208, 46, 7],
+        [12, 914, 216, 78, 8],
+        [20, 849, 190, 48, 9],
+      ],
+      3: [
+        [275, 100, 180, 44, 2],
+        [1032, 834, 328, 42, 7],
+        [1040, 700, 280, 62, 4],
+        [16, 180, 208, 46, 1],
+        [16, 236, 208, 46, 2],
+        [16, 292, 208, 46, 4],
+        [16, 348, 208, 46, 7],
+        [12, 914, 216, 78, 8],
+        [20, 849, 190, 48, 9],
+      ],
+      4: [
+        [300, 330, 325, 55, 8],
+        [16, 180, 208, 46, 1],
+        [16, 236, 208, 46, 2],
+        [16, 348, 208, 46, 7],
+        [12, 914, 216, 78, 8],
+        [20, 849, 190, 48, 9],
+      ],
+      5: [
+        [560, 238, 264, 116, 11],
+        [280, 425, 1104, 335, 11],
+        [16, 292, 208, 46, 11],
+        [20, 849, 190, 48, 9],
+      ],
+      6: [[20, 849, 190, 48, 9]],
+      7: [
+        [284, 240, 1094, 85, 3],
+        [16, 180, 208, 46, 1],
+        [16, 236, 208, 46, 2],
+        [16, 292, 208, 46, 4],
+        [12, 914, 216, 78, 8],
+        [20, 849, 190, 48, 9],
+      ],
+      8: [
+        [1174, 918, 210, 42, 1],
+        [16, 180, 208, 46, 1],
+        [16, 236, 208, 46, 2],
+        [16, 292, 208, 46, 4],
+        [16, 348, 208, 46, 7],
+        [20, 849, 190, 48, 9],
+      ],
+      9: [
+        [882, 286, 422, 42, 10],
+        [882, 651, 422, 42, 1],
+        [905, 712, 367, 60, 12],
+      ],
+      10: [
+        [882, 651, 422, 42, 1],
+        [918, 708, 346, 67, 9],
+      ],
+      11: [
+        [987, 860, 166, 42, 5],
+        [1174, 860, 182, 42, 5],
+        [16, 180, 208, 46, 5],
+        [20, 849, 190, 48, 9],
+      ],
+      12: [
+        [882, 704, 422, 42, 9],
+        [938, 788, 310, 64, 9],
+      ],
+    };
+    function renderTargets(selected) {
+      const targets = document.querySelector('#targets');
+      targets.replaceChildren();
+      for (const [x, y, w, h, destination] of links[screens.indexOf(selected) + 1]) {
+        const link = document.createElement('a');
+        const [id, name] = screens[destination - 1];
+        link.href = '#' + id;
+        link.setAttribute('aria-label', 'Go to ' + name);
+        Object.assign(link.style, {
+          left: x / 14.4 + '%',
+          top: y / 10 + '%',
+          width: w / 14.4 + '%',
+          height: h / 10 + '%',
+        });
+        targets.append(link);
+      }
+    }
+    function show(id) {
+      const selected = screens.find((s) => s[0] === id) || screens[8];
+      renderTargets(selected);
+      document.querySelector('#screen').src = 'screens/' + selected[0] + '.svg';
+      document.querySelector('#screen').alt = selected[1] + ' mockup';
+      document.querySelector('#source').href = 'screens/' + selected[0] + '.svg';
+      document.querySelector('#label').textContent = selected[1];
+      nav
+        .querySelectorAll('button')
+        .forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.id === selected[0])));
+    }
+    screens.forEach(([id, label]) => {
+      const b = document.createElement('button');
+      b.textContent = label;
+      b.dataset.id = id;
+      b.addEventListener('click', () => {
+        location.hash = id;
+      });
+      nav.append(b);
+    });
+    window.addEventListener('hashchange', () => show(location.hash.slice(1)));
+    show(location.hash.slice(1));
+  </script>
 </html>
