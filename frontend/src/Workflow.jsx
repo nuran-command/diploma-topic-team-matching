@@ -78,6 +78,11 @@ export function Team({ api, user, navigate }) {
                       {m.user_id === team.leader_user_id && <strong> · Leader</strong>}
                     </div>
                   ))}
+                  {forming && (
+                    <button onClick={() => navigate('Topics', { mode: 'team' })}>
+                      Topics for my team
+                    </button>
+                  )}
                   {forming && leader && (
                     <details>
                       <summary>Edit team</summary>

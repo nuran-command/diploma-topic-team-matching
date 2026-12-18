@@ -194,7 +194,7 @@ test('profile update preserves existing attributes and shows server ranking', as
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.getByText('Saved.', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Topics', exact: true }).click();
-  await page.getByLabel('Show my ranked matches').check();
+  await page.getByRole('button', { name: 'My matches' }).click();
   await page.getByText('Match score · 82 / 100').click();
   await expect(page.getByText('Shared interest in education')).toBeVisible();
 });
@@ -265,4 +265,33 @@ test('a conflicting approval refreshes capacity, application and team without re
   await expect(page.getByRole('button', { name: 'Approve', exact: true })).toHaveCount(0);
   expect(reviews).toBeGreaterThanOrEqual(2);
   expect(writes).toBe(1);
+});
+
+test('a stale application refreshes roster, pending work and topic capacity once', async ({
+  page,
+}) => {
+  let writes = 0;
+  await signIn(page, 'STUDENT', {
+    'GET /teams/me': () => ({ ...team, status: writes ? 'LOCKED' : 'FORMING' }),
+    'GET /applications': () => paged([application]),
+    'GET /topics/7': { ...topic, supervisor: { ...topic.supervisor, remaining_teams: 0 } },
+    'POST /teams/4/applications': () => {
+      writes++;
+      return { httpStatus: 409, detail: 'Team roster is locked' };
+    },
+  });
+  await page.getByText('Project details').click();
+  await page.getByLabel('Why is this topic suitable?').fill('Relevant project.');
+  await page.getByRole('button', { name: 'Submit application' }).click();
+  await expect(page.getByRole('alert')).toContainText('Team roster is locked');
+  await expect(page.getByText('Solo study · LOCKED · 0 team places remaining')).toBeVisible();
+  await expect(page.getByText('Campus portal · PENDING')).toBeVisible();
+  expect(writes).toBe(1);
+});
+
+test('a locked team cannot request team recommendations', async ({ page }) => {
+  await signIn(page, 'STUDENT', { 'GET /teams/me': { ...team, status: 'LOCKED' } });
+  await page.getByRole('button', { name: 'Topics for my team' }).click();
+  await expect(page.getByText(/Current status · LOCKED/)).toBeVisible();
+  await expect(page.getByRole('article')).toHaveCount(0);
 });

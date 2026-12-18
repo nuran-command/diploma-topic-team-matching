@@ -2,18 +2,22 @@ import React, { useState, useMemo } from 'react';
 import { createClient } from './api';
 import { Login, Accounts } from './Access';
 import { Profile, Topics } from './Discovery';
+import { Supervisors, SupervisorProfile } from './Supervisors';
 import { Team, Applications, Department } from './Workflow';
+import { Overview } from './Overview';
 import './style.css';
 
 const menus = {
-  STUDENT: ['Topics', 'Team', 'Applications', 'Profile'],
-  SUPERVISOR: ['Applications', 'Topics'],
+  STUDENT: ['Overview', 'Topics', 'Supervisors', 'Team', 'Applications', 'Profile'],
+  SUPERVISOR: ['Overview', 'Applications', 'Topics', 'Profile'],
   DEPARTMENT_ADMIN: ['Department', 'Accounts'],
 };
 
 const icons = {
+  Overview: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
   Topics: 'M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14',
   Team: 'M15 21v-2a6 6 0 00-12 0v2M9 10a4 4 0 100-8 4 4 0 100 8M16 4a4 4 0 010 7m1 3q5 1 5 7',
+  Supervisors: 'M1 8l11-5 11 5-11 5zM5 10v7q7 5 14 0v-7m3-1v8',
   Applications: 'M5 2h10l5 5v15H5zM14 2v6h6M9 12h7M9 16h5',
   Accounts: 'M12 21H2v-2q0-6 7-6l4 1M9 10a4 4 0 100-8 4 4 0 100 8M18 12v9m-4-4h8',
   Department: 'M3 21h18M5 21V10m7 11V10m7 11V10M2 7l10-5 10 5z',
@@ -58,7 +62,7 @@ function Account({ user, page, navigate }) {
       </span>
     </>
   );
-  return user.role !== 'STUDENT' ? (
+  return user.role === 'DEPARTMENT_ADMIN' ? (
     <div className="account">{content}</div>
   ) : (
     <button
@@ -85,6 +89,7 @@ function Heading({ page, user }) {
     Topics: student
       ? 'Explore projects or compare matches for yourself and your team.'
       : 'Publish projects and manage your own topics.',
+    Supervisors: 'Explore research interests, open topics and available places.',
   }[page];
   const art = ['Profile', 'Applications'].includes(page);
   return (
@@ -94,7 +99,7 @@ function Heading({ page, user }) {
           AITU / {student ? 'Student' : user.role === 'SUPERVISOR' ? 'Supervisor' : 'Department'}{' '}
           workspace
         </span>
-        <h1>{page}</h1>
+        <h1>{page === 'Overview' ? 'Welcome, ' + user.full_name.split(' ')[0] : page}</h1>
         {description && <p>{description}</p>}
       </div>
       {art && <img src={'/art/' + page.toLowerCase() + '.svg'} alt="" />}
@@ -150,12 +155,14 @@ export default function App({ initial }) {
   const home = { STUDENT: 'Topics', SUPERVISOR: 'Applications', DEPARTMENT_ADMIN: 'Department' };
   const page = menu.includes(view.page) ? view.page : home[user.role];
   const Page = {
-    Profile,
+    Overview,
+    Profile: user.role === 'SUPERVISOR' ? SupervisorProfile : Profile,
     Topics,
     Team,
     Applications,
     Department,
     Accounts,
+    Supervisors,
   }[page];
   return (
     <div className="shell">
