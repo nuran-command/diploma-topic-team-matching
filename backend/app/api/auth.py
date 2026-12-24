@@ -1,4 +1,4 @@
-from fastapi import APIRouter, HTTPException, Response
+from fastapi import APIRouter, HTTPException, Request, Response
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from starlette.concurrency import run_in_threadpool
@@ -10,6 +10,7 @@ from app.models import User
 from app.models.enums import UserRole
 from app.schemas.auth import ActivationRequest, Credentials, PasswordResetRequest, RegisterRequest, TokenOut, UserOut
 from app.services.activation import activate_account
+from app.services.auth_rate_limits import enforce_auth_limit
 from app.services.password_reset import reset_password
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
@@ -38,7 +39,8 @@ async def register(data: RegisterRequest, session: Session):
 
 
 @router.post("/login", response_model=TokenOut)
-async def login(data: Credentials, session: Session):
+async def login(data: Credentials, request: Request, session: Session):
+    await enforce_auth_limit(session, request, "login", email=str(data.email))
     user = await session.scalar(select(User).where(func.lower(User.email) == str(data.email)))
     password_hash = user.hashed_password if user else dummy_password_hash
     valid = await run_in_threadpool(verify_password, data.password, password_hash)
@@ -63,6 +65,7 @@ async def activate(data: ActivationRequest, session: Session):
 
 
 @router.post("/reset-password", status_code=204)
-async def complete_password_reset(data: PasswordResetRequest, session: Session):
+async def complete_password_reset(data: PasswordResetRequest, request: Request, session: Session):
+    await enforce_auth_limit(session, request, "reset_password")
     await reset_password(session, data)
     return Response(status_code=204, headers={"Cache-Control": "no-store"})
