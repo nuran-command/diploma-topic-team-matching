@@ -42,9 +42,10 @@ async def register(data: RegisterRequest, session: Session):
 async def login(data: Credentials, request: Request, session: Session):
     await enforce_auth_limit(session, request, "login", email=str(data.email))
     user = await session.scalar(select(User).where(func.lower(User.email) == str(data.email)))
-    password_hash = user.hashed_password if user else dummy_password_hash
+    active = user is not None and user.deactivated_at is None
+    password_hash = user.hashed_password if active else dummy_password_hash
     valid = await run_in_threadpool(verify_password, data.password, password_hash)
-    if user is None or not valid:
+    if not active or not valid:
         raise HTTPException(
             status_code=401,
             detail="Invalid email or password",

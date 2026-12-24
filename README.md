@@ -325,6 +325,14 @@ Only `DEPARTMENT_ADMIN` can use these endpoints. Creating or assigning `SUPERVIS
 
 Bootstrap and role management share a PostgreSQL transaction lock. The acting administrator's role is checked again after the lock is acquired. This prevents concurrent bootstrap duplication or two administrators revoking each other's access based on stale permissions. Subsequent requests use the current database role, so revocation also applies to already issued JWTs.
 
+#### Account deactivation
+
+Apply migration `0012`. An active department administrator calls `POST /api/v1/admin/users/{user_id}/deactivate` with a Bearer token and an empty body. The 200 response contains `user_id` and `deactivated_at`. Repeating the request returns the original timestamp. Administrators cannot deactivate themselves (409). Other roles receive 403, and a missing account returns 404.
+
+Deactivation records the timestamp, advances the account's JWT version and clears outstanding activation and password-reset tokens in one transaction. Subsequent requests using the account's JWT receive 401. Password login and Entra sign-in or linking stop working for that account. The department administrator's identity and permissions are checked again under the role-management lock, shared with role changes and other deactivations.
+
+The database keeps the account ID, role, password hash and stored Entra identity. Team membership, topics, quotas, applications and immutable submission snapshots remain available to their authorized readers. Deactivation leaves the team and allocation workflow states as recorded. Existing accounts begin with a null `deactivated_at` on upgrade. Alembic refuses to remove this field while any deactivated accounts exist so a downgrade cannot silently restore access.
+
 #### Administrator CSV Preview and Confirmation
 
 `POST /api/v1/admin/imports/preview?role=STUDENT` or `?role=SUPERVISOR` accepts a raw CSV body with `Content-Type: text/csv`. Only `DEPARTMENT_ADMIN` has access; missing credentials return 401 and other roles return 403. This endpoint only previews new records: it never creates accounts, assigns programs, updates existing records or stores uploaded files. Confirmation persists the entire validated batch through the separate endpoint below; imported accounts are activated through the administrator-issued flow below.

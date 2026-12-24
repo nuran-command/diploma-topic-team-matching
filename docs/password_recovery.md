@@ -1,6 +1,6 @@
 # Active account password recovery
 
-This extends FR-01/NFR-01 using the existing administrator identity-check procedure. It supports active STUDENT, SUPERVISOR and DEPARTMENT_ADMIN accounts. Imported accounts awaiting initial activation continue to use the separate activation flow. SMTP and AITU SSO are not configured. A lost administrator account requires another authenticated administrator; the API supplies no unauthenticated administrator bootstrap or recovery bypass.
+This extends FR-01/NFR-01 using the existing administrator identity-check procedure. It supports active STUDENT, SUPERVISOR and DEPARTMENT_ADMIN accounts. Imported accounts awaiting initial activation continue to use the separate activation flow. Account deactivation clears outstanding recovery tokens and blocks issuance. [Account deactivation](../README.md#account-deactivation). SMTP and AITU SSO are not configured. A lost administrator account requires another authenticated administrator; the API supplies no unauthenticated administrator bootstrap or recovery bypass.
 
 ## API and delivery
 
@@ -19,7 +19,7 @@ Only the password and token are accepted for completion. Password rules match re
 |---|---|
 | 401 / 403 on issuance | Missing credentials / insufficient or revoked administrator rights. |
 | 404 on issuance | Account does not exist; this lookup is administrator-only. |
-| 409 on issuance | Imported account requires activation first. |
+| 409 on issuance | Imported account requires activation first, or the account has been deactivated. |
 | 429 on issuance or completion | Issuance cooldown or request limit reached. Wait for the integer `Retry-After` seconds. |
 | 400 on completion | One generic response for unknown, expired, replaced or consumed token. |
 | 422 | Invalid identifier, password/token format, missing identity confirmation or unsupported fields. |

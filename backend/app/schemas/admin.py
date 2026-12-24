@@ -48,3 +48,8 @@ class PasswordResetTokenOut(BaseModel):
     user_id: int
     reset_token: str = Field(repr=False)
     expires_at: datetime
+
+
+class AccountDeactivationOut(BaseModel):
+    user_id: int
+    deactivated_at: datetime

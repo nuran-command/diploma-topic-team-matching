@@ -153,6 +153,8 @@ async def exchange(data: Exchange, request: Request, session: Session, response:
     user = await session.scalar(select(User).where(User.entra_identity == identity))
     if user is None:
         return LinkRequired(proof=issue("link", identity=identity), account=label)
+    if user.deactivated_at is not None:
+        raise HTTPException(401, "Microsoft sign-in failed. Start again.")
     if user.hashed_password == PENDING_ACTIVATION_PASSWORD:
         raise HTTPException(403, "Activate your department account first.")
     return TokenOut(access_token=create_access_token(user.id, user.auth_version))
@@ -164,8 +166,10 @@ async def link(data: LinkRequest, request: Request, session: Session, response: 
     response.headers["Cache-Control"] = "no-store"
     ticket = read_ticket(data.proof, "link")
     user = await session.scalar(select(User).where(func.lower(User.email) == str(data.email)).with_for_update())
-    valid = await run_in_threadpool(verify_password, data.password, user.hashed_password if user else dummy_password_hash)
-    if user is None or not valid or user.hashed_password == PENDING_ACTIVATION_PASSWORD:
+    active = user is not None and user.deactivated_at is None
+    password_hash = user.hashed_password if active else dummy_password_hash
+    valid = await run_in_threadpool(verify_password, data.password, password_hash)
+    if not active or not valid or user.hashed_password == PENDING_ACTIVATION_PASSWORD:
         raise HTTPException(401, "Check your department email and password. Activate your account first.")
     if user.entra_identity is not None:
         raise HTTPException(409, "This department account is already linked.")

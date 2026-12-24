@@ -10,7 +10,7 @@ from starlette.concurrency import run_in_threadpool
 from app.core.security import PENDING_ACTIVATION_PASSWORD, hash_password
 from app.models import User
 from app.schemas.admin import PasswordResetTokenOut
-from app.services.roles import lock_role_management, verify_administrator
+from app.services.roles import clear_setup_tokens, lock_role_management, verify_administrator
 from app.services.workflow import workflow_transaction
 
 
@@ -26,6 +26,8 @@ async def issue_password_reset(session, actor_id, user_id):
     )
     if user is None:
         raise HTTPException(status_code=404, detail="User not found")
+    if user.deactivated_at is not None:
+        raise HTTPException(status_code=409, detail="Account is deactivated")
     if user.hashed_password == PENDING_ACTIVATION_PASSWORD:
         raise HTTPException(
             status_code=409, detail="Pending imported accounts require activation"
@@ -62,6 +64,7 @@ async def reset_password(session, data):
     )
     if (
         user is None
+        or user.deactivated_at is not None
         or user.hashed_password == PENDING_ACTIVATION_PASSWORD
         or user.password_reset_expires_at is None
         or user.password_reset_expires_at <= datetime.now(timezone.utc)
@@ -71,8 +74,5 @@ async def reset_password(session, data):
         )
     user.hashed_password = await run_in_threadpool(hash_password, data.password)
     user.auth_version += 1
-    user.password_reset_token_hash = None
-    user.password_reset_expires_at = None
-    user.activation_token_hash = None
-    user.activation_expires_at = None
+    clear_setup_tokens(user)
     await session.flush()
