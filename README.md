@@ -43,7 +43,7 @@
   - **Out-of-Scope:**
     - Native mobile applications (system is desktop and mobile web responsive).
     - Code execution or plagiarism detection environments for thesis files.
-- **Current Development Status:** Database models, migrations, JWT/RBAC, student profiles, skill/interest catalogs, topic APIs, supervisor quotas, and allocation statistics are implemented. Matching, team/application workflows, and administrator-confirmed study programs are implemented. Teams contain 1–3 accepted students from the same program. Frontend integration and pilot evaluation remain in progress; see the [backend roadmap](docs/backend_roadmap.md).
+- **Current Development Status:** Database models, migrations, JWT/RBAC, student profiles, skill/interest catalogs, topic APIs, supervisor quotas, and allocation statistics are implemented. Matching, team/application workflows, and administrator-confirmed study programs are implemented. Teams contain 1–3 accepted students from the same program. Microsoft Entra sign-in is available for linked department accounts when configured. Browser CI exercises the core allocation workflow against FastAPI and PostgreSQL. Pilot evaluation remains open. See the [readiness review](docs/predefence_readiness.md).
 
 ---
 
@@ -279,7 +279,7 @@ To choose a supervisor's topic, first read their card, then call the existing `G
 | `POST /api/v1/auth/login` | JSON `email`, `password` | JWT `access_token` and `token_type: bearer`; invalid credentials (401). |
 | `GET /api/v1/auth/me` | `Authorization: Bearer <access_token>` | Current account; missing, invalid, or expired token (401). |
 
-Self-registration is disabled by default (`ALLOW_SELF_REGISTRATION=false`): valid registration requests return 403 and users enter through department import and activation. If enabled explicitly in the backend process environment, registration creates only a `STUDENT`; the payload cannot assign a role. The current Compose environment does not forward this optional flag from the root `.env`. Emails are normalized to lowercase. `UNIVERSITY_EMAIL_DOMAINS` is a JSON list of allowed registration domains, defaulting to `["astanait.edu.kz"]`. These are password-based accounts; university SSO and mailbox-ownership verification are not implemented.
+Self-registration is disabled by default (`ALLOW_SELF_REGISTRATION=false`): valid registration requests return 403 and users enter through department import and activation. If enabled explicitly in the backend process environment, registration creates only a `STUDENT`; the payload cannot assign a role. The current Compose environment does not forward this optional flag from the root `.env`. Emails are normalized to lowercase. `UNIVERSITY_EMAIL_DOMAINS` is a JSON list of allowed registration domains, defaulting to `["astanait.edu.kz"]`. The domain list controls registration eligibility. For sign-in with a university Microsoft account, configure [Microsoft Entra ID](#university-sign-in-with-microsoft-entra-id) and link it to an activated department account.
 
 Passwords use salted bcrypt hashes and require at least 8 characters and at most 72 UTF-8 bytes, without truncation. Hashing and verification run outside the API event loop. Passwords and hashes are excluded from responses. JWT validation checks HS256 signature, issuer, audience, access-token type, subject, issuance time, and expiry, then loads the current account from PostgreSQL. Access tokens expire after 60 minutes by default, configurable through `ACCESS_TOKEN_EXPIRE_MINUTES`.
 
@@ -368,7 +368,7 @@ This read-only API holds the team row with a shared lock during the request, use
 Apply migration `0005` before using activation (Compose startup runs Alembic automatically). Existing accounts, roles and password hashes remain unchanged. Activation is initial password setup for pending imported students/supervisors; it cannot reset an active account or activate a department administrator.
 
 1. The department administrator checks the owner's identity and control of the intended delivery channel using the approved pilot procedure, then calls `POST /api/v1/admin/users/{user_id}/activation` with their Bearer token and JSON `{"identity_confirmed": true}`. Omitted, false or non-boolean confirmation is rejected. This is the administrator's attestation, not an automated university identity or mailbox check.
-2. The response contains `user_id`, an opaque `activation_token` and `expires_at`. Deliver that token only to the verified account owner through a private channel. Tokens contain 256 random bits and expire in 30 minutes; a new issuance invalidates the previous token. The database stores only a unique SHA-256 digest and expiry. Token responses carry `Cache-Control: no-store`. Do not commit tokens, place them in URLs or copy them into shared logs/screenshots. SMTP delivery and AITU SSO are not configured by this feature.
+2. The response contains `user_id`, an opaque `activation_token` and `expires_at`. Deliver that token only to the verified account owner through a private channel. Tokens contain 256 random bits and expire in 30 minutes; a new issuance invalidates the previous token. The database stores only a unique SHA-256 digest and expiry. Token responses carry `Cache-Control: no-store`. Do not commit tokens, place them in URLs or copy them into shared logs/screenshots. The administrator delivers activation tokens manually. Microsoft Entra sign-in is available after the local account is activated and linked.
 3. The owner calls `POST /api/v1/auth/activate` with JSON `{"token": "<activation_token>", "password": "<new_password>"}`. No Bearer token, email, account ID or role is supplied. Use HTTPS outside the localhost demo. Password validation matches registration: 8–72 characters and at most 72 UTF-8 bytes, then salted bcrypt hashing.
 4. Success returns 204 with no body or login token. The password and token consumption commit together; the token digest/expiry are cleared. The owner can then use normal `/auth/login`. Concurrent use of one token permits exactly one successful activation. A failed transaction preserves the previous password/token state.
 
@@ -553,9 +553,9 @@ The existing activation and password flow stays available. For Microsoft sign-in
 
 Configure `ENTRA_TENANT_ID`, `ENTRA_CLIENT_ID`, `ENTRA_CLIENT_SECRET` (the secret value) and `ENTRA_REDIRECT_URI` in the backend environment. Never commit secrets or expose them through Vite. Run `python -m alembic upgrade head` before starting the API. Compose applies migrations on startup. Without the four settings, the Microsoft button explains how to use the password form.
 
-The first Microsoft sign-in requires the password of an already activated department account. The server stores a unique tenant ID and object ID pair. It reads the role from the local account. Email and display names cannot grant access. Subsequent logins use the linked identity. The browser discards the authorization fragment and uses the application's usual in-memory session.
+The flow uses OpenID Connect authorization code exchange with PKCE. Migration `0010` adds a nullable, unique `users.entra_identity` field. The server stores the validated tenant ID and object ID as `<tenant_id>:<object_id>`. The first link requires the local password. Later sign-ins match that stored identity and issue the application's JWT using the linked local account. Application roles come from PostgreSQL. The browser discards the authorization fragment and uses the application's usual in-memory session.
 
-For acceptance testing, sign in once with an activated test account, confirm the link, sign out and repeat the Microsoft flow. Verify the same role opens without another local password prompt. The automated tests simulate Microsoft responses and cannot verify university tenant settings. See Microsoft's [authorization code flow](https://learn.microsoft.com/en-us/entra/identity-platform/v2-oauth2-auth-code-flow) and [claims validation](https://learn.microsoft.com/en-us/entra/identity-platform/claims-validation).
+For acceptance testing, sign in once with an activated test account, confirm the link, sign out and repeat the Microsoft flow. Verify the same role opens without another local password prompt. Backend and browser tests simulate Microsoft responses. Sign-in with an authorized test account in the AITU tenant is still a separate acceptance check. See Microsoft's [authorization code flow](https://learn.microsoft.com/en-us/entra/identity-platform/v2-oauth2-auth-code-flow) and [claims validation](https://learn.microsoft.com/en-us/entra/identity-platform/claims-validation).
 
 #### Frontend build and browser tests
 
@@ -569,7 +569,7 @@ npx playwright install chromium
 npm test
 ```
 
-The [allocation scenario](frontend/tests/allocation.spec.js) uses the real API through the Vite proxy. It creates a program, accounts, topics and a team. It checks solo and full-team recommendations, the leader's application, supervisor review and the resulting department quota. The two account activation tests also write to the database. These three tests run only when `LOCAL_DEMO_TEST=1`.
+Three Playwright tests use the real FastAPI and PostgreSQL stack through the Vite proxy when `LOCAL_DEMO_TEST=1`. Two exercise account activation. The [allocation scenario](frontend/tests/allocation.spec.js) covers department provisioning, topic management, student profiles, solo and team recommendations, invitation acceptance, application submission and supervisor roster review. It checks that approval fails at zero quota and succeeds after capacity is restored. The remaining browser tests use simulated API responses, including the Entra callback and account linking.
 
 To run the full suite in PowerShell, first install the dependencies and browser as above. From the repository root in a fresh shell, use a disposable Compose project with ports 8000 and 55438 free. The cleanup command removes only that project's test volume.
 
@@ -591,7 +591,7 @@ try {
 }
 ```
 
-The [frontend workflow](.github/workflows/frontend.yml) runs the build and both groups of browser tests on Ubuntu 24.04 with a fresh Compose database.
+The [frontend workflow](.github/workflows/frontend.yml) builds the frontend and starts a seeded API with a fresh Compose database. All 17 Playwright tests passed on commit `9ed65eb`. [GitHub Actions run](https://github.com/nuran-command/diploma-topic-team-matching/actions/runs/50390456021).
 
 ---
 
