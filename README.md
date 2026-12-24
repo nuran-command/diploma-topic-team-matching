@@ -280,12 +280,27 @@ To choose a supervisor's topic, first read their card, then call the existing `G
 | Method and path | Request | Result |
 |---|---|---|
 | `POST /api/v1/auth/register` | JSON `email`, `password`, `full_name` | Disabled by default (403); when explicitly enabled: student account (201), duplicate email (409), invalid input (422). |
-| `POST /api/v1/auth/login` | JSON `email`, `password` | JWT `access_token` and `token_type: bearer`; invalid credentials (401). |
+| `POST /api/v1/auth/login` | JSON `email`, `password` | JWT `access_token` and `token_type: bearer`; invalid credentials (401), rate limit reached (429). |
 | `GET /api/v1/auth/me` | `Authorization: Bearer <access_token>` | Current account; missing, invalid, or expired token (401). |
 
 Self-registration is disabled by default (`ALLOW_SELF_REGISTRATION=false`): valid registration requests return 403 and users enter through department import and activation. If enabled explicitly in the backend process environment, registration creates only a `STUDENT`; the payload cannot assign a role. The current Compose environment does not forward this optional flag from the root `.env`. Emails are normalized to lowercase. `UNIVERSITY_EMAIL_DOMAINS` is a JSON list of allowed registration domains, defaulting to `["astanait.edu.kz"]`. The domain list controls registration eligibility. For sign-in with a university Microsoft account, configure [Microsoft Entra ID](#university-sign-in-with-microsoft-entra-id) and link it to an activated department account.
 
 Passwords use salted bcrypt hashes and require at least 8 characters and at most 72 UTF-8 bytes, without truncation. Hashing and verification run outside the API event loop. Passwords and hashes are excluded from responses. JWT validation checks HS256 signature, issuer, audience, access-token type, subject, issuance time, and expiry, then loads the current account from PostgreSQL. Access tokens expire after 60 minutes by default, configurable through `ACCESS_TOKEN_EXPIRE_MINUTES`.
+
+#### Authentication rate limits
+
+Migration `0011` adds short-lived counters shared by all API workers using the same PostgreSQL database. A limit opens a 60-second window on its first eligible request. Once a bucket is full, the API returns 429 with `Retry-After` in seconds and `Cache-Control: no-store`. Requests rejected by password or token verification still count. Budget checks happen before password hashing or calls to Microsoft.
+
+| Request | Requests per 60 seconds |
+|---|---|
+| `POST /auth/login` | 60 per client address and 8 per normalized email |
+| `POST /auth/entra/start`, `/exchange`, `/link` | 60 per client address for each endpoint. Link shares the login budget of 8 per email. |
+| `POST /auth/reset-password` | 30 per client address |
+| `POST /admin/users/{id}/password-reset` | 20 per administrator. The existing 60-second cooldown per target account also applies. |
+
+Keys are derived with HMAC and the application signing key. The counter table holds no raw email, IP or recovery token. Requests remove expired entries in small batches. A shared PostgreSQL counter keeps parallel requests within the same budget.
+
+Client address comes from the ASGI connection. The Compose backend disables forwarded headers, so users behind the same Nginx instance share client-address budgets and keep their separate email budgets. Configure forwarded addresses only when deploying behind explicitly trusted proxies that replace incoming forwarding headers. Upstream traffic limits can complement these API limits. [OWASP login throttling](https://cheatsheetseries.owasp.org/cheatsheets/Authentication_Cheat_Sheet.html#login-throttling).
 
 #### Roles and Administrator Setup
 

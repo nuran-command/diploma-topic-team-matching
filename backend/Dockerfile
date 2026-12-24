@@ -19,4 +19,4 @@ RUN python -c "from sqlalchemy import Column; from alembic.config import Config;
 
 EXPOSE 8000
 
-CMD ["sh", "-c", "alembic upgrade head && python -m app.seed --if-enabled && exec uvicorn app.main:app --host 0.0.0.0 --port 8000"]
+CMD ["sh", "-c", "alembic upgrade head && python -m app.seed --if-enabled && exec uvicorn app.main:app --no-proxy-headers --host 0.0.0.0 --port 8000"]

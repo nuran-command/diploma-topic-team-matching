@@ -9,7 +9,7 @@ from uuid import UUID
 
 import httpx
 import jwt
-from fastapi import APIRouter, HTTPException, Response
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
@@ -23,6 +23,7 @@ from app.core.security import (
 )
 from app.models import User
 from app.schemas.auth import Credentials, TokenOut
+from app.services.auth_rate_limits import enforce_auth_limit
 
 router = APIRouter(prefix="/auth/entra", tags=["Authentication"])
 HOST = "https://login.microsoftonline.com"
@@ -82,7 +83,11 @@ def read_ticket(ticket, purpose):
         raise HTTPException(400, "Sign-in expired. Start again with Microsoft.") from None
 
 
-@router.post("/start")
+async def limit_entra_start(request: Request, session: Session):
+    await enforce_auth_limit(session, request, "entra_start")
+
+
+@router.post("/start", dependencies=[Depends(limit_entra_start)])
 async def start(response: Response):
     response.headers["Cache-Control"] = "no-store"
     tenant, client = configuration()
@@ -138,7 +143,8 @@ async def microsoft_identity(code, transaction):
 
 
 @router.post("/exchange", response_model=TokenOut | LinkRequired)
-async def exchange(data: Exchange, session: Session, response: Response):
+async def exchange(data: Exchange, request: Request, session: Session, response: Response):
+    await enforce_auth_limit(session, request, "entra_exchange")
     response.headers["Cache-Control"] = "no-store"
     transaction = read_ticket(data.transaction, "authorize")
     if not secrets.compare_digest(data.state.encode(), transaction["state"].encode()):
@@ -153,7 +159,8 @@ async def exchange(data: Exchange, session: Session, response: Response):
 
 
 @router.post("/link", response_model=TokenOut)
-async def link(data: LinkRequest, session: Session, response: Response):
+async def link(data: LinkRequest, request: Request, session: Session, response: Response):
+    await enforce_auth_limit(session, request, "entra_link", email=str(data.email))
     response.headers["Cache-Control"] = "no-store"
     ticket = read_ticket(data.proof, "link")
     user = await session.scalar(select(User).where(func.lower(User.email) == str(data.email)).with_for_update())

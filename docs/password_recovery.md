@@ -11,7 +11,7 @@ This extends FR-01/NFR-01 using the existing administrator identity-check proced
 
 Both successful responses carry `Cache-Control: no-store`. Use HTTPS outside the localhost demonstration. Never place recovery tokens in URLs, logs, repository fixtures or shared screenshots. Issuance is an administrator attestation, not automated identity/mailbox verification. There is no public forgot-password email lookup or token-return endpoint. Automated delivery requires a separate configured mail integration.
 
-Tokens contain 256 random bits and expire after 30 minutes. The database stores only their unique SHA-256 digest. Reissuing replaces the previous digest. Each target account has a persistent 60-second issuance cooldown, including immediately after token consumption; a rejected reissue preserves the current token and returns 429 with `Retry-After`. This limit is per account, not a global/IP limiter. Unrecognized tokens cause no password hashing. Token entropy provides resistance to guessing; deployment-level traffic limits remain a separate concern.
+Tokens contain 256 random bits and expire after 30 minutes. The database stores only their unique SHA-256 digest. Reissuing replaces the previous digest. Each target account has a persistent 60-second issuance cooldown, including immediately after token consumption; a rejected reissue preserves the current token and returns 429 with `Retry-After`. Issuance also has a limit of 20 requests per administrator in 60 seconds. Completion is limited to 30 requests per client address in 60 seconds. Unrecognized tokens cause no password hashing. [Authentication rate limits](../README.md#authentication-rate-limits).
 
 Only the password and token are accepted for completion. Password rules match registration: 8–72 characters and at most 72 UTF-8 bytes, stored with salted bcrypt. Recovery cannot set a role, email or account identifier. Activation tokens cannot reset active accounts and reset tokens cannot activate imports. Profiles, programs, quotas, teams and applications remain untouched.
 
@@ -20,7 +20,7 @@ Only the password and token are accepted for completion. Password rules match re
 | 401 / 403 on issuance | Missing credentials / insufficient or revoked administrator rights. |
 | 404 on issuance | Account does not exist; this lookup is administrator-only. |
 | 409 on issuance | Imported account requires activation first. |
-| 429 on issuance | Per-account cooldown; use the integer `Retry-After` seconds. |
+| 429 on issuance or completion | Issuance cooldown or request limit reached. Wait for the integer `Retry-After` seconds. |
 | 400 on completion | One generic response for unknown, expired, replaced or consumed token. |
 | 422 | Invalid identifier, password/token format, missing identity confirmation or unsupported fields. |
 | 503 | Database failure; transaction is rolled back. |

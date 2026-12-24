@@ -1,12 +1,13 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Path, Response
+from fastapi import APIRouter, Path, Request, Response
 
 from app.api.dependencies import DepartmentAdmin, Session
 from app.schemas.admin import ActivationIssue, ActivationTokenOut, PasswordResetIssue, PasswordResetTokenOut, RoleChange, StaffUserCreate
 from app.schemas.auth import UserOut
 from app.services.roles import change_user_role, create_staff_user
 from app.services.activation import issue_activation
+from app.services.auth_rate_limits import enforce_auth_limit
 from app.services.password_reset import issue_password_reset
 
 router = APIRouter(prefix="/admin/users", tags=["User administration"])
@@ -30,6 +31,7 @@ async def create_activation(user_id: UserId, data: ActivationIssue, session: Ses
 
 
 @router.post("/{user_id}/password-reset", response_model=PasswordResetTokenOut)
-async def create_password_reset(user_id: UserId, data: PasswordResetIssue, session: Session, admin: DepartmentAdmin, response: Response):
+async def create_password_reset(user_id: UserId, data: PasswordResetIssue, request: Request, session: Session, admin: DepartmentAdmin, response: Response):
+    await enforce_auth_limit(session, request, "issue_reset", actor_id=admin.id)
     response.headers["Cache-Control"] = "no-store"
     return await issue_password_reset(session, admin.id, user_id)
