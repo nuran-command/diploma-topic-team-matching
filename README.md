@@ -208,6 +208,10 @@ docker compose down
 
 ---
 
+#### PostgreSQL backup and restore
+
+Use `backend/scripts/postgres_backup.py` to create a custom archive from the Compose database and restore it into a fresh `_test` database. The [backup and restore runbook](docs/postgres_backup.md) contains the commands and verification queries.
+
 ### 7.3 Manual Local Setup
 
 #### Backend Setup & Execution
