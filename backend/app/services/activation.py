@@ -15,7 +15,12 @@ from app.services.workflow import workflow_transaction
 
 
 def pending_import(user):
-    return user is not None and user.hashed_password == PENDING_ACTIVATION_PASSWORD and user.role in (UserRole.STUDENT, UserRole.SUPERVISOR)
+    return (
+        user is not None
+        and user.deactivated_at is None
+        and user.hashed_password == PENDING_ACTIVATION_PASSWORD
+        and user.role in (UserRole.STUDENT, UserRole.SUPERVISOR)
+    )
 
 
 @workflow_transaction
@@ -25,6 +30,8 @@ async def issue_activation(session, actor_id, user_id):
     user = await session.scalar(select(User).where(User.id == user_id).with_for_update().execution_options(populate_existing=True))
     if user is None:
         raise HTTPException(status_code=404, detail="User not found")
+    if user.deactivated_at is not None:
+        raise HTTPException(status_code=409, detail="Account is deactivated")
     if not pending_import(user):
         raise HTTPException(status_code=409, detail="Only pending imported student or supervisor accounts can be activated")
     token = token_urlsafe(32)
