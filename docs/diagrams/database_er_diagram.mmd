@@ -9,6 +9,7 @@ erDiagram
         int id PK
         string email UK
         string hashed_password
+        string entra_identity UK "Nullable tenant ID and object ID pair"
         string activation_token_hash UK "Nullable SHA-256 digest"
         datetime activation_expires_at "Nullable; paired with digest"
         string password_reset_token_hash UK "Nullable SHA-256 digest"
