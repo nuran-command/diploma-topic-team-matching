@@ -1,0 +1,234 @@
+{
+  "cases": [
+    {
+      "name": "Solo API developer",
+      "program": "SE",
+      "members": [
+        {"role": "BACKEND", "skills": {"Python": 4, "FastAPI": 4, "PostgreSQL": 4, "Docker": 2}, "interests": ["Campus operations", "Privacy"]}
+      ]
+    },
+    {
+      "name": "Solo accessibility developer",
+      "program": "IT",
+      "members": [
+        {"role": "FRONTEND", "skills": {"TypeScript": 4, "React": 4, "Accessibility testing": 5, "Figma": 2}, "interests": ["Accessibility", "Student services"]}
+      ]
+    },
+    {
+      "name": "Pair building student tools",
+      "program": "SE",
+      "members": [
+        {"role": "FRONTEND", "skills": {"TypeScript": 4, "React": 3, "Accessibility testing": 2}, "interests": ["Student services", "Accessibility"]},
+        {"role": "BACKEND", "skills": {"Python": 3, "FastAPI": 3, "PostgreSQL": 4, "TypeScript": 2}, "interests": ["Student services", "Privacy"]}
+      ]
+    },
+    {
+      "name": "Pair building forecasting tools",
+      "program": "CS",
+      "members": [
+        {"role": "BACKEND", "skills": {"Python": 3, "FastAPI": 4, "PostgreSQL": 4, "Docker": 3}, "interests": ["Campus operations", "Energy"]},
+        {"role": "ML", "skills": {"Python": 4, "Time-series analysis": 4, "Data visualization": 3}, "interests": ["Energy", "Forecasting"]}
+      ]
+    },
+    {
+      "name": "Trio building an accessible mobile service",
+      "program": "IT",
+      "members": [
+        {"role": "MOBILE", "skills": {"Flutter": 4, "Accessibility testing": 3}, "interests": ["Accessibility", "Campus operations"]},
+        {"role": "FULLSTACK", "skills": {"TypeScript": 4, "React": 3, "PostgreSQL": 3}, "interests": ["Student services", "Campus operations"]},
+        {"role": "BACKEND", "skills": {"Python": 3, "FastAPI": 4, "PostgreSQL": 4, "Docker": 3}, "interests": ["Privacy", "Campus operations"]}
+      ]
+    },
+    {
+      "name": "Trio building explainable data tools",
+      "program": "CS",
+      "members": [
+        {"role": "ML", "skills": {"Python": 4, "Scikit-learn": 4, "Data visualization": 3}, "interests": ["Explainable ML", "Privacy"]},
+        {"role": "FRONTEND", "skills": {"React": 4, "TypeScript": 3, "Data visualization": 3}, "interests": ["Explainable ML", "Accessibility"]},
+        {"role": "BACKEND", "skills": {"Python": 3, "FastAPI": 4, "PostgreSQL": 4, "Docker": 3}, "interests": ["Privacy", "Student services"]}
+      ]
+    }
+  ],
+  "topics": [
+    {
+      "title": "Campus repair requests",
+      "description": "Track reports of broken equipment from submission to repair, with a work queue for maintenance staff.",
+      "deliverables": "An API, a work queue, and an audit report for ten fictional requests.",
+      "capacity": 1,
+      "skills": {"Python": 3, "FastAPI": 4, "PostgreSQL": 4},
+      "roles": ["BACKEND"],
+      "interests": ["Campus operations", "Privacy"],
+      "status": "AVAILABLE",
+      "current_supervisor": true,
+      "remaining_teams": 1
+    },
+    {
+      "title": "Accessible exam-room finder",
+      "description": "Let students locate exam rooms from a keyboard and screen reader using a small timetable export.",
+      "deliverables": "A searchable prototype and an accessibility audit of the search and results pages.",
+      "capacity": 1,
+      "skills": {"React": 3, "TypeScript": 3, "Accessibility testing": 4},
+      "roles": ["FRONTEND"],
+      "interests": ["Accessibility", "Student services"],
+      "status": "AVAILABLE",
+      "current_supervisor": true,
+      "remaining_teams": 2
+    },
+    {
+      "title": "Peer tutoring planner",
+      "description": "Schedule peer-tutoring slots and show conflicts without disclosing private notes.",
+      "deliverables": "A booking interface, a scheduling API, and tests for conflicting bookings.",
+      "capacity": 2,
+      "skills": {"React": 3, "FastAPI": 3, "PostgreSQL": 3},
+      "roles": ["FRONTEND", "BACKEND"],
+      "interests": ["Student services", "Privacy"],
+      "status": "AVAILABLE",
+      "current_supervisor": true,
+      "remaining_teams": 3
+    },
+    {
+      "title": "Campus electricity forecasts",
+      "description": "Predict next-week building electricity use and flag days when forecasts are uncertain.",
+      "deliverables": "A forecasting baseline, a prediction API, and backtesting on fictional meter exports.",
+      "capacity": 2,
+      "skills": {"Python": 4, "Time-series analysis": 4, "FastAPI": 3},
+      "roles": ["ML", "BACKEND"],
+      "interests": ["Energy", "Forecasting"],
+      "status": "AVAILABLE",
+      "current_supervisor": true,
+      "remaining_teams": 1
+    },
+    {
+      "title": "Indoor navigation for accessible routes",
+      "description": "Plan routes that account for stairs, lift outages and entrance opening hours.",
+      "deliverables": "An accessible mobile guide, a map API, and a scenario test for a lift outage.",
+      "capacity": 3,
+      "skills": {"Flutter": 4, "Accessibility testing": 3, "PostgreSQL": 3},
+      "roles": ["MOBILE", "BACKEND"],
+      "interests": ["Accessibility", "Campus operations"],
+      "status": "AVAILABLE",
+      "current_supervisor": true,
+      "remaining_teams": 2
+    },
+    {
+      "title": "Explainable study-support triage",
+      "description": "Flag fictional requests for extra support and let staff view which inputs affected the suggested priority.",
+      "deliverables": "A prototype model, a review dashboard, and an explanation quality checklist.",
+      "capacity": 3,
+      "skills": {"Scikit-learn": 4, "React": 3, "FastAPI": 3},
+      "roles": ["ML", "FRONTEND", "BACKEND"],
+      "interests": ["Explainable ML", "Student services", "Privacy"],
+      "status": "AVAILABLE",
+      "current_supervisor": true,
+      "remaining_teams": 3
+    },
+    {
+      "title": "Shared lab occupancy monitor",
+      "description": "Estimate room occupancy by time slot from aggregate counts and display them for lab coordinators.",
+      "deliverables": "An aggregation API, a browser dashboard, and a report about forecast errors.",
+      "capacity": 3,
+      "skills": {"Python": 3, "PostgreSQL": 3, "Data visualization": 4},
+      "roles": ["BACKEND", "FRONTEND"],
+      "interests": ["Campus operations", "Forecasting"],
+      "status": "AVAILABLE",
+      "current_supervisor": true,
+      "remaining_teams": 1
+    },
+    {
+      "title": "Student data retention checker",
+      "description": "Show which records in a fictional student-service system should be removed after their retention window.",
+      "deliverables": "A scanner, a review API and tests covering date boundaries.",
+      "capacity": 3,
+      "skills": {"Python": 4, "PostgreSQL": 4, "Docker": 3},
+      "roles": ["BACKEND"],
+      "interests": ["Privacy", "Student services"],
+      "status": "AVAILABLE",
+      "current_supervisor": true,
+      "remaining_teams": 2
+    },
+    {
+      "title": "Travel-emissions explorer",
+      "description": "Compare campus travel scenarios by estimated emissions, with adjustable assumptions and uncertainty ranges.",
+      "deliverables": "An accessible comparative dashboard and a reproducible example calculation.",
+      "capacity": 3,
+      "skills": {"React": 4, "Data visualization": 3, "Accessibility testing": 3},
+      "roles": ["FRONTEND", "ML"],
+      "interests": ["Energy", "Accessibility"],
+      "status": "AVAILABLE",
+      "current_supervisor": true,
+      "remaining_teams": 3
+    },
+    {
+      "title": "Offline student service directory",
+      "description": "Let students browse a service directory and request accessible routes with intermittent connectivity.",
+      "deliverables": "An offline-first mobile prototype and a test report covering a lost connection.",
+      "capacity": 3,
+      "skills": {"Flutter": 4, "Accessibility testing": 4, "TypeScript": 2},
+      "roles": ["MOBILE", "FRONTEND"],
+      "interests": ["Student services", "Accessibility"],
+      "status": "AVAILABLE",
+      "current_supervisor": true,
+      "remaining_teams": 1
+    },
+    {
+      "title": "Explainable timetable fault detection",
+      "description": "Identify unexpected events in fictional timetable imports and present the evidence for staff review.",
+      "deliverables": "A detector, a review page and a comparison with a rules-based baseline.",
+      "capacity": 3,
+      "skills": {"Python": 3, "Scikit-learn": 3, "React": 3},
+      "roles": ["ML", "FRONTEND"],
+      "interests": ["Campus operations", "Explainable ML"],
+      "status": "AVAILABLE",
+      "current_supervisor": true,
+      "remaining_teams": 2
+    },
+    {
+      "title": "Department service queue",
+      "description": "Show turnaround estimates for student-service requests without exposing requester identities.",
+      "deliverables": "A service API, a queue dashboard and a report of errors in turnaround estimates.",
+      "capacity": 3,
+      "skills": {"FastAPI": 3, "PostgreSQL": 3, "Time-series analysis": 3},
+      "roles": ["FULLSTACK", "ML"],
+      "interests": ["Student services", "Forecasting", "Privacy"],
+      "status": "AVAILABLE",
+      "current_supervisor": true,
+      "remaining_teams": 3
+    },
+    {
+      "title": "Campus wayfinding service",
+      "description": "Publish a small map of accessible entrances and keep route checks in sync with maintenance notices.",
+      "deliverables": "A map API and a web prototype with an accessible route search.",
+      "capacity": 3,
+      "skills": {"Accessibility testing": 4, "React": 4, "FastAPI": 3},
+      "roles": ["FRONTEND", "BACKEND"],
+      "interests": ["Accessibility", "Campus operations"],
+      "status": "AVAILABLE",
+      "current_supervisor": true,
+      "remaining_teams": 0
+    },
+    {
+      "title": "Private energy dashboard",
+      "description": "Present energy-use trends to authorized staff and cap the information displayed for small groups.",
+      "deliverables": "A role-aware dashboard and consistency checks for synthetic meter reports.",
+      "capacity": 3,
+      "skills": {"Time-series analysis": 3, "React": 3, "PostgreSQL": 3},
+      "roles": ["ML", "FRONTEND"],
+      "interests": ["Energy", "Privacy"],
+      "status": "AVAILABLE",
+      "current_supervisor": false,
+      "remaining_teams": 2
+    },
+    {
+      "title": "Dorm maintenance log",
+      "description": "Record fictional residence repairs and summarize them for weekly maintenance meetings.",
+      "deliverables": "A service API, a report exporter and a test of permission boundaries.",
+      "capacity": 3,
+      "skills": {"FastAPI": 3, "PostgreSQL": 3},
+      "roles": ["BACKEND"],
+      "interests": ["Campus operations", "Privacy"],
+      "status": "ARCHIVED",
+      "current_supervisor": true,
+      "remaining_teams": 3
+    }
+  ]
+}
