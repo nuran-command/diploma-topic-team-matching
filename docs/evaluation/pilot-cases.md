@@ -31,3 +31,28 @@ The standalone generator reads the fictional snapshot and calls the existing pro
 4. Give returning volunteers their matching folder under `phase-b/`. Validate phase B rows against their phase A rows, even when an A rating is blank. Check coverage and analyze results according to the protocol once collection is complete.
 
 The Markdown handouts and CSVs are in English. Organizer-only files, personalized packets and completed ratings stay outside Git. The repository stores the fictional source and instructions. The pilot has yet to collect human ratings.
+
+## Check CSVs and calculate paired results
+
+Run the commands below from the repository root. Keep the original issued CSVs, returned CSVs and report in private storage. The validation command takes the original blank forms and the returned files. It can run before the evaluator codes are joined to any rankings.
+
+```bash
+PYTHONPATH=backend python -m app.analyze_pilot validate \
+  --issued "$HOME/pilot-matching-session"/phase-a/*/ratings.csv \
+  --ratings "$HOME/pilot-returns"/phase-a/*.csv
+```
+
+The check prints submission and missingness counts. A CSV error stops the check with its file and line where available. Resolve errors against the original files. For a subsequent check, pass both phases' issued forms and both phases' returned files to the same command. A phase B rating needs the corresponding recorded phase A row, even when its grade is blank. Keep grades and notes blank in the original forms. Use ordinary sentences for optional notes. The validator flags formula-like prefixes. Review notes for identifying information privately and keep correction and withdrawal records separately.
+
+After locking phase A and collecting phase B, run the analysis with the original manifest and checksum in the same folder. Enter each reviewed return once. Use the retained dataset after any withdrawals.
+
+```bash
+PYTHONPATH=backend python -m app.analyze_pilot analyze \
+  --manifest "$HOME/pilot-matching-session/manifest.json" \
+  --ratings "$HOME/pilot-returns"/phase-a/*.csv "$HOME/pilot-returns"/phase-b/*.csv \
+  --output "$HOME/pilot-returns/summary.json"
+```
+
+The command verifies the frozen manifest checksum and the issued assignments before writing a new JSON report outside Git. It includes case coverage, eligible and pooled topic counts, mean relevance@k for all three rankers, both paired differences, and explanation distributions and medians. `cases` stores per-case results by role. `by_role` stores equal-weight case averages overall and by team size. The report distinguishes absent rows from blank grades, and both reason counts can apply to one incomplete block. Cases with zero eligible topics appear separately from cases with missing ratings. Empty summaries have `null` metrics. Notes and evaluator IDs stay in the private input files.
+
+Supply recruitment and withdrawal counts and summarize deidentified comments separately when reporting the pilot. The automated report uses descriptive metrics from the [protocol](pilot-protocol.md).
