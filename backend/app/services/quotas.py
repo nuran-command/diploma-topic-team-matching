@@ -3,9 +3,11 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import Application, StudentProfile, SupervisorProfile, Team, TeamMember, Topic, User
-from app.models.enums import ApplicationStatus, InvitationStatus, TopicStatus, UserRole
+from app.models.enums import AdminAuditAction, ApplicationStatus, InvitationStatus, TopicStatus, UserRole
 from app.schemas.quotas import AllocationStatistics, SupervisorOverview
+from app.services.admin_audit import record_admin_action
 from app.services.roles import verify_administrator
+from app.services.workflow import workflow_transaction
 
 
 def supervisor_quota_query():
@@ -58,6 +60,7 @@ async def lock_supervisor_account(session: AsyncSession, user_id: int):
         raise HTTPException(status_code=409, detail="Supervisor quota profile is missing")
 
 
+@workflow_transaction
 async def set_quota(session: AsyncSession, actor_id: int, supervisor_id: int, max_teams: int) -> SupervisorOverview:
     users = list(await session.scalars(select(User).where(User.id.in_([actor_id, supervisor_id])).order_by(User.id).with_for_update(read=True).execution_options(populate_existing=True)))
     await verify_administrator(session, actor_id)
@@ -70,11 +73,14 @@ async def set_quota(session: AsyncSession, actor_id: int, supervisor_id: int, ma
     approved = await session.scalar(select(func.count(Application.id)).join(Topic, Topic.id == Application.topic_id).where(Topic.supervisor_id == supervisor_id, Application.status == ApplicationStatus.APPROVED))
     if max_teams < approved:
         raise HTTPException(status_code=409, detail="Quota cannot be below the number of approved teams")
-    profile.max_teams = max_teams
-    await session.flush()
-    response = await get_quota(session, supervisor_id)
-    await session.commit()
-    return response
+    if profile.max_teams != max_teams:
+        record_admin_action(
+            session, actor_id, AdminAuditAction.QUOTA_CHANGED, target_user_id=supervisor_id,
+            details={"previous_max_teams": profile.max_teams, "new_max_teams": max_teams},
+        )
+        profile.max_teams = max_teams
+        await session.flush()
+    return await get_quota(session, supervisor_id)
 
 
 async def allocation_statistics(session: AsyncSession) -> AllocationStatistics:

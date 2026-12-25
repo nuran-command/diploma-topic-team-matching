@@ -95,11 +95,12 @@ async def test_quota_validation(client, actors, value):
 @pytest.mark.asyncio
 async def test_quota_target_must_be_supervisor(client, session, actors):
     headers = authorization(actors[UserRole.DEPARTMENT_ADMIN])
-    for user_id in (actors[UserRole.STUDENT].id, 2147483647):
+    student_id = actors[UserRole.STUDENT].id
+    for user_id in (student_id, 2147483647):
         path = f"/api/v1/admin/supervisors/{user_id}/quota"
         assert (await client.get(path, headers=headers)).status_code == 404
         assert (await client.put(path, json={"max_teams": 3}, headers=headers)).status_code == 404
-    assert await session.get(SupervisorProfile, actors[UserRole.STUDENT].id) is None
+    assert await session.get(SupervisorProfile, student_id) is None
 
 
 @pytest.mark.asyncio

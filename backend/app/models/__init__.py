@@ -1,5 +1,6 @@
 from app.models.base import Base
 from app.models.entities import (
+    AdminAuditEvent,
     Application,
     Interest,
     Skill,
@@ -19,7 +20,7 @@ from app.models.entities import (
 )
 
 __all__ = [
-    "Application", "Base", "Interest", "Skill", "StudentInterest", "StudentProfile",
+    "AdminAuditEvent", "Application", "Base", "Interest", "Skill", "StudentInterest", "StudentProfile",
     "StudentSkill", "SupervisorProfile", "Team", "TeamMember", "Topic", "TopicInterest",
     "TopicPrerequisite", "TopicRole", "User", "StudyProgram", "SupervisorInterest",
 ]

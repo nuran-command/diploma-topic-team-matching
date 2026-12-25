@@ -333,6 +333,20 @@ Deactivation records the timestamp, advances the account's JWT version and clear
 
 The database keeps the account ID, role, password hash and stored Entra identity. Team membership, topics, quotas, applications and immutable submission snapshots remain available to their authorized readers. Deactivation leaves the team and allocation workflow states as recorded. Existing accounts begin with a null `deactivated_at` on upgrade. Alembic refuses to remove this field while any deactivated accounts exist so a downgrade cannot silently restore access.
 
+#### Administrator audit log
+
+Migration `0013` adds a PostgreSQL audit log. A current department administrator reads it through `GET /api/v1/admin/audit-log`. Filter by `action` and/or `actor_id`. The results are ordered by descending event ID. The default page contains up to 50 entries, with a maximum of 100. Pass `next_before_id` as `before_id` on the next request. Each entry contains `id`, `actor_id`, `action`, `target_user_id`, `details` and `created_at`.
+
+| Action | Recorded details |
+|---|---|
+| `ROLE_CHANGED` | Target account and previous/new role. |
+| `QUOTA_CHANGED` | Target supervisor account and previous/new team limit. |
+| `CSV_IMPORTED` | One event per confirmed batch with its role and imported account count. |
+| `PASSWORD_RESET_ISSUED` | Target account for the administrator's issuance or reissuance. |
+| `ACCOUNT_DEACTIVATED` | Target account for the first deactivation. |
+
+Each event commits with its administrative change. Previews, failed requests, unchanged roles or quotas and repeat deactivations leave the log unchanged. The password reset event records issuance by the administrator. Its metadata excludes the password, recovery token and token hash. The log also excludes JWTs, request headers, CSV content and personal profile data. The API offers read access only. Earlier changes remain outside the log, which starts at migration `0013`. Downgrade requires an empty audit table. [OWASP logging guidance](https://cheatsheetseries.owasp.org/cheatsheets/Logging_Cheat_Sheet.html#data-to-exclude).
+
 #### Administrator CSV Preview and Confirmation
 
 `POST /api/v1/admin/imports/preview?role=STUDENT` or `?role=SUPERVISOR` accepts a raw CSV body with `Content-Type: text/csv`. Only `DEPARTMENT_ADMIN` has access; missing credentials return 401 and other roles return 403. This endpoint only previews new records: it never creates accounts, assigns programs, updates existing records or stores uploaded files. Confirmation persists the entire validated batch through the separate endpoint below; imported accounts are activated through the administrator-issued flow below.

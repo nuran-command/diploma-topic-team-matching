@@ -3,7 +3,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from app.models.enums import UserRole
+from app.models.enums import AdminAuditAction, UserRole
 from app.schemas.auth import RegisterRequest
 
 
@@ -53,3 +53,20 @@ class PasswordResetTokenOut(BaseModel):
 class AccountDeactivationOut(BaseModel):
     user_id: int
     deactivated_at: datetime
+
+
+
+class AdminAuditItem(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    actor_id: int
+    action: AdminAuditAction
+    target_user_id: int | None
+    details: dict[str, int | str]
+    created_at: datetime
+
+
+class AdminAuditPage(BaseModel):
+    items: list[AdminAuditItem]
+    next_before_id: int | None

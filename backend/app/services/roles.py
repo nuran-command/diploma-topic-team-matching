@@ -8,9 +8,10 @@ from starlette.concurrency import run_in_threadpool
 
 from app.core.security import hash_password
 from app.models import StudentProfile, SupervisorInterest, SupervisorProfile, Topic, User
-from app.models.enums import UserRole
+from app.models.enums import AdminAuditAction, UserRole
 from app.schemas.admin import AccountDeactivationOut, StaffUserCreate
 from app.schemas.auth import RegisterRequest
+from app.services.admin_audit import record_admin_action
 from app.services.workflow import workflow_transaction
 
 
@@ -24,11 +25,15 @@ async def verify_administrator(session: AsyncSession, actor_id: int):
         raise HTTPException(status_code=403, detail="Insufficient permissions")
 
 
+async def ensure_supervisor_profile(session: AsyncSession, user: User):
+    if user.role == UserRole.SUPERVISOR and await session.get(SupervisorProfile, user.id) is None:
+        session.add(SupervisorProfile(user_id=user.id, max_teams=0))
+
+
 async def commit_account(session: AsyncSession, user: User) -> User:
     try:
         await session.flush()
-        if user.role == UserRole.SUPERVISOR and await session.get(SupervisorProfile, user.id) is None:
-            session.add(SupervisorProfile(user_id=user.id, max_teams=0))
+        await ensure_supervisor_profile(session, user)
         await session.commit()
     except IntegrityError as exception:
         await session.rollback()
@@ -59,6 +64,7 @@ async def create_staff_user(session: AsyncSession, actor_id: int, data: StaffUse
     return await commit_account(session, user)
 
 
+@workflow_transaction
 async def change_user_role(session: AsyncSession, actor_id: int, user_id: int, role: UserRole) -> User:
     await lock_role_management(session)
     await verify_administrator(session, actor_id)
@@ -66,7 +72,8 @@ async def change_user_role(session: AsyncSession, actor_id: int, user_id: int, r
     if user is None:
         raise HTTPException(status_code=404, detail="User not found")
     if user.role == role:
-        return await commit_account(session, user)
+        await ensure_supervisor_profile(session, user)
+        return user
     if user.role == UserRole.DEPARTMENT_ADMIN and user.deactivated_at is None:
         admin_count = await session.scalar(
             select(func.count())
@@ -86,9 +93,15 @@ async def change_user_role(session: AsyncSession, actor_id: int, user_id: int, r
         if profile is not None:
             await session.execute(delete(SupervisorInterest).where(SupervisorInterest.supervisor_id == user.id))
             await session.delete(profile)
+    previous_role = user.role
     user.role = role
     clear_setup_tokens(user)
-    return await commit_account(session, user)
+    await ensure_supervisor_profile(session, user)
+    record_admin_action(
+        session, actor_id, AdminAuditAction.ROLE_CHANGED, target_user_id=user.id,
+        details={"previous_role": previous_role.value, "new_role": role.value},
+    )
+    return user
 
 
 def clear_setup_tokens(user):
@@ -117,5 +130,8 @@ async def deactivate_account(session, actor_id, user_id):
         user.deactivated_at = datetime.now(timezone.utc)
         user.auth_version += 1
         clear_setup_tokens(user)
+        record_admin_action(
+            session, actor_id, AdminAuditAction.ACCOUNT_DEACTIVATED, target_user_id=user.id,
+        )
         await session.flush()
     return AccountDeactivationOut(user_id=user.id, deactivated_at=user.deactivated_at)
