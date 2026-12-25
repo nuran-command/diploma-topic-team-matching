@@ -65,7 +65,7 @@ Copy [pilot-ratings-template.csv](pilot-ratings-template.csv) to a private colle
 | `explanation_usefulness` | Phase explanation: integer 1–5 or blank. Phase relevance: blank. |
 | `notes` | Optional plain text without identifying information. |
 
-The unique key is `(study_id, evaluator_id, query_id, candidate_id, phase)`. Resolve duplicates against the original submission; never silently average duplicates. Require one role per evaluator and manifest membership for every case/candidate. An explanation row must refer to that evaluator's already recorded relevance-phase candidate. Check integer scales, required IDs, phase-specific blank columns and frozen-manifest joins before analysis. A blank rating row may document an assigned but unanswered card; count it as missing. Retain corrections/withdrawals in a private audit record. There is no implemented CSV importer or analysis script in this step.
+The unique key is `(study_id, evaluator_id, query_id, candidate_id, phase)`. Resolve duplicates against the original submission; never silently average duplicates. Require one role per evaluator and manifest membership for every case/candidate. An explanation row must refer to that evaluator's already recorded relevance-phase candidate. Check integer scales, required IDs, phase-specific blank columns and frozen-manifest joins before analysis. A blank rating row may document an assigned but unanswered card; count it as missing. Retain corrections/withdrawals in a private audit record. The [CSV validation and analysis commands](pilot-cases.md#check-csvs-and-calculate-paired-results) implement these checks and generate the descriptive report.
 
 ## Prespecified descriptive analysis
 

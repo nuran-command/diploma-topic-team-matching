@@ -555,7 +555,7 @@ From `backend/`, run `python -m app.evaluate_matching --output-dir ../docs/evalu
 
 #### Pilot Evaluation Preparation
 
-The [pilot protocol](docs/evaluation/pilot-protocol.md) defines blinded independent topic-suitability judgments, a separate explanation-feedback phase, paired comparisons and data-handling rules. The [empty CSV template](docs/evaluation/pilot-ratings-template.csv) contains only the header. Copy it outside Git for collection; no real ratings have been collected or analyzed by this step. The [case setup guide](docs/evaluation/pilot-cases.md) covers the six fictional cases, the private frozen mapping and separate handouts for both phases. The next step is to run the sessions with volunteers. This is separate from the completed synthetic comparison and does not require frontend changes.
+The [pilot protocol](docs/evaluation/pilot-protocol.md) defines blinded independent topic-suitability judgments, a separate explanation-feedback phase, paired comparisons and data-handling rules. The [empty CSV template](docs/evaluation/pilot-ratings-template.csv) contains only the header. Copy it outside Git for collection; no real ratings have been collected or analyzed by this step. The [case setup guide](docs/evaluation/pilot-cases.md) covers the six fictional cases, the private frozen mapping and separate handouts for both phases. The [validation and analysis commands](docs/evaluation/pilot-cases.md#check-csvs-and-calculate-paired-results) check returned CSVs and compute the paired report after collection. The next step is to run the sessions with volunteers. This is separate from the completed synthetic comparison and does not require frontend changes.
 
 #### Backend CI
 
