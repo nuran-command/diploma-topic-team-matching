@@ -12,9 +12,10 @@ from sqlalchemy import func, select
 from app.core.config import settings
 from app.core.security import PENDING_ACTIVATION_PASSWORD, signing_key
 from app.models import StudentProfile, StudyProgram, SupervisorProfile, User
-from app.models.enums import UserRole
+from app.models.enums import AdminAuditAction, UserRole
 from app.schemas.auth import UserOut
 from app.schemas.imports import ImportIssue, ImportPreview, ImportResult, ImportRow, StudentImport, SupervisorImport
+from app.services.admin_audit import record_admin_action
 from app.services.roles import lock_role_management, verify_administrator
 from app.services.workflow import workflow_transaction
 
@@ -133,5 +134,9 @@ async def confirm_import(session, actor_id, content, role, token):
         session.add_all(StudentProfile(user_id=user.id, student_id=row.data.student_id, program_id=programs[row.data.program_code], primary_role=row.data.primary_role) for user, row in zip(users, preview.rows))
     else:
         session.add_all(SupervisorProfile(user_id=user.id, department=row.data.department, max_teams=0) for user, row in zip(users, preview.rows))
+    record_admin_action(
+        session, actor_id, AdminAuditAction.CSV_IMPORTED,
+        details={"role": role.value, "imported_rows": len(users)},
+    )
     await session.flush()
     return ImportResult(role=role, imported_rows=len(users), users=[UserOut.model_validate(user) for user in users])

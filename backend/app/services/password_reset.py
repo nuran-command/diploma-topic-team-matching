@@ -9,7 +9,9 @@ from starlette.concurrency import run_in_threadpool
 
 from app.core.security import PENDING_ACTIVATION_PASSWORD, hash_password
 from app.models import User
+from app.models.enums import AdminAuditAction
 from app.schemas.admin import PasswordResetTokenOut
+from app.services.admin_audit import record_admin_action
 from app.services.roles import clear_setup_tokens, lock_role_management, verify_administrator
 from app.services.workflow import workflow_transaction
 
@@ -47,6 +49,9 @@ async def issue_password_reset(session, actor_id, user_id):
     user.password_reset_token_hash = sha256(token.encode("ascii")).hexdigest()
     user.password_reset_issued_at = now
     user.password_reset_expires_at = now + timedelta(minutes=30)
+    record_admin_action(
+        session, actor_id, AdminAuditAction.PASSWORD_RESET_ISSUED, target_user_id=user.id,
+    )
     await session.flush()
     return PasswordResetTokenOut(
         user_id=user.id, reset_token=token, expires_at=user.password_reset_expires_at

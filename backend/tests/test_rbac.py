@@ -169,12 +169,14 @@ async def test_role_change_preserves_existing_domain_records(client, session, ac
     supervisor = actors[UserRole.SUPERVISOR]
     topic = Topic(supervisor_id=supervisor.id, title="Existing topic", description="Test", expected_deliverables="Test")
     session.add(topic)
-    await session.flush()
+    await session.commit()
+    student_id, supervisor_id, topic_id = student.id, supervisor.id, topic.id
     headers = authorization(actors[UserRole.DEPARTMENT_ADMIN])
-    for target in (student, supervisor):
-        response = await client.patch(f"/api/v1/admin/users/{target.id}/role", json={"role": "DEPARTMENT_ADMIN"}, headers=headers)
+    for target_id in (student_id, supervisor_id):
+        response = await client.patch(f"/api/v1/admin/users/{target_id}/role", json={"role": "DEPARTMENT_ADMIN"}, headers=headers)
         assert response.status_code == 409
-    assert (await session.get(Topic, topic.id)).supervisor_id == supervisor.id
+    assert (await session.get(Topic, topic_id)).supervisor_id == supervisor_id
+    assert await session.scalar(select(StudentProfile.id).where(StudentProfile.user_id == student_id)) is not None
 
 
 @pytest.mark.asyncio

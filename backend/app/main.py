@@ -6,6 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.api.auth import router as auth_router
 from app.api.entra import router as entra_router
 from app.api.admin import router as admin_router
+from app.api.admin_audit import router as admin_audit_router
 from app.api.catalogs import router as catalogs_router
 from app.api.profiles import router as profiles_router
 from app.api.topics import router as topics_router
@@ -51,6 +52,7 @@ app.add_middleware(
 app.include_router(auth_router, prefix=settings.API_V1_STR)
 app.include_router(entra_router, prefix=settings.API_V1_STR)
 app.include_router(admin_router, prefix=settings.API_V1_STR)
+app.include_router(admin_audit_router, prefix=settings.API_V1_STR)
 app.include_router(catalogs_router, prefix=settings.API_V1_STR)
 app.include_router(profiles_router, prefix=settings.API_V1_STR)
 app.include_router(topics_router, prefix=settings.API_V1_STR)
