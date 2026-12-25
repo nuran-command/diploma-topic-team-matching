@@ -56,3 +56,5 @@ PYTHONPATH=backend python -m app.analyze_pilot analyze \
 The command verifies the frozen manifest checksum and the issued assignments before writing a new JSON report outside Git. It includes case coverage, eligible and pooled topic counts, mean relevance@k for all three rankers, both paired differences, and explanation distributions and medians. `cases` stores per-case results by role. `by_role` stores equal-weight case averages overall and by team size. The report distinguishes absent rows from blank grades, and both reason counts can apply to one incomplete block. Cases with zero eligible topics appear separately from cases with missing ratings. Empty summaries have `null` metrics. Notes and evaluator IDs stay in the private input files.
 
 Supply recruitment and withdrawal counts and summarize deidentified comments separately when reporting the pilot. The automated report uses descriptive metrics from the [protocol](pilot-protocol.md).
+
+Use the [Chapter 4 report template](pilot-report-template.md) to transfer results from the JSON report and session log.
