@@ -75,3 +75,30 @@ class TeammateRecommendations(BaseModel):
     total: int
     offset: int
     limit: int
+
+
+class TopicSkillComparison(BaseModel):
+    skill_id: int
+    name: str
+    min_proficiency: int
+    before_proficiency: int
+    after_proficiency: int
+    met_before: bool
+    met_after: bool
+
+
+class TeamRoleCoverage(BaseModel):
+    covered_roles: list[DevelopmentRole]
+    missing_roles: list[DevelopmentRole]
+
+
+class TeamCandidatePreview(BaseModel):
+    team_id: int
+    topic_id: int
+    member_user_ids: list[int]
+    candidate_user_id: int
+    candidate_role: DevelopmentRole
+    skill_requirements: list[TopicSkillComparison]
+    role_coverage_before: TeamRoleCoverage
+    role_coverage_after: TeamRoleCoverage
+    newly_covered_roles: list[DevelopmentRole]

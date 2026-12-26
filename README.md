@@ -404,6 +404,12 @@ The paginated response includes `team_id`, accepted `member_user_ids` and items 
 
 This read-only API holds the team row with a shared lock during the request, uses batched reads and ranks in a worker thread. Profile/quota data is current; places are not reserved. Individual `/recommendations/topics` remains unchanged. See [matching specification](docs/matching-spec.md) for formulas and limitations.
 
+#### Team Candidate Preview
+
+An accepted student member can call `GET /api/v1/recommendations/teams/{team_id}/topics/{topic_id}/candidate-preview?candidate_user_id={user_id}`. The response compares proficiency against each topic prerequisite and shows covered, newly covered and missing roles. Add `role_in_team` to try a role other than the candidate's primary role. A pending invitation supplies its recorded role.
+
+The preview requires a FORMING team with space under both the team and topic limits, an available topic with quota, and a candidate with an active student profile in the same confirmed program who is outside any team. It reads the accepted roster and includes the candidate only in the projected scenario. See the [matching specification](docs/matching-spec.md#team-candidate-preview) for the response and status codes.
+
 #### Imported Account Activation
 
 Apply migration `0005` before using activation (Compose startup runs Alembic automatically). Existing accounts, roles and password hashes remain unchanged. Activation is initial password setup for pending imported students/supervisors; it cannot reset an active account or activate a department administrator.
