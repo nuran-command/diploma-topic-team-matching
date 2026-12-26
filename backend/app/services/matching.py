@@ -2,7 +2,7 @@ from math import sqrt
 
 from app.models.enums import DevelopmentRole
 from app.schemas.profiles import ProfilePublic
-from app.schemas.recommendations import Criteria, Explainability, TeammateRecommendation, TeamExplainability, TeamSkillSource, TeamTopicRecommendation, TopicRecommendation
+from app.schemas.recommendations import Criteria, Explainability, TeammateRecommendation, TeamCandidatePreview, TeamExplainability, TeamRoleCoverage, TeamSkillSource, TopicSkillComparison, TeamTopicRecommendation, TopicRecommendation
 from app.schemas.topics import TopicOut
 
 TOPIC_WEIGHTS = Criteria(skill_score=0.60, role_balance_score=0.15, interest_score=0.25)
@@ -150,6 +150,32 @@ def rank_team_topics(context, roles, topics):
         explained = TeamExplainability(**details, covered_roles=sorted(wanted & covered), missing_roles=sorted(wanted - covered), skill_sources=sources)
         ranked.append(TeamTopicRecommendation(topic=topic, score=result.score, explainability=explained))
     return sorted(ranked, key=lambda item: (-item.score, item.topic.id))
+
+
+def compare_team_topic_coverage(team_id, context, roles, candidate, candidate_role, topic):
+    before = rank_team_topics(context, roles, [topic])[0].explainability
+    after = rank_team_topics([*context, candidate], [*roles, candidate_role], [topic])[0].explainability
+    before_levels = {skill.skill_id: skill.proficiency for skill in before.skill_sources}
+    after_levels = {skill.skill_id: skill.proficiency for skill in after.skill_sources}
+
+    skills = []
+    for requirement in topic.prerequisites:
+        before_level = before_levels.get(requirement.skill_id, 0)
+        after_level = after_levels.get(requirement.skill_id, 0)
+        skills.append(TopicSkillComparison(
+            skill_id=requirement.skill_id, name=requirement.name, min_proficiency=requirement.min_proficiency,
+            before_proficiency=before_level, after_proficiency=after_level,
+            met_before=before_level >= requirement.min_proficiency,
+            met_after=after_level >= requirement.min_proficiency,
+        ))
+    return TeamCandidatePreview(
+        team_id=team_id, topic_id=topic.id, member_user_ids=[profile.user_id for profile in context],
+        candidate_user_id=candidate.user_id, candidate_role=candidate_role,
+        skill_requirements=skills,
+        role_coverage_before=TeamRoleCoverage(covered_roles=before.covered_roles, missing_roles=before.missing_roles),
+        role_coverage_after=TeamRoleCoverage(covered_roles=after.covered_roles, missing_roles=after.missing_roles),
+        newly_covered_roles=sorted(set(after.covered_roles) - set(before.covered_roles)),
+    )
 
 
 def rank_teammates(context, roles, candidates):

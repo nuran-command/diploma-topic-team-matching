@@ -27,6 +27,16 @@ Eligibility also requires `topic.max_team_size >= accepted roster size`, AVAILAB
 
 Individual `/recommendations/topics` keeps its v1 contract and individual profile context. Both APIs share the scoring implementation. Team ranking is read-only and cannot submit applications, alter the roster or consume quota. Approval still rechecks capacity and availability transactionally. CPU ranking runs in the thread pool; association queries are batched.
 
+## Team candidate preview
+
+`GET /api/v1/recommendations/teams/{team_id}/topics/{topic_id}/candidate-preview` accepts a required `candidate_user_id` and an optional `role_in_team`. Accepted members of a FORMING team can compare its current roster with a projection that includes one candidate for the selected topic. Separate comparisons let the caller consider different candidates for the same topic.
+
+`skill_requirements` lists the topic prerequisites with `min_proficiency`, `before_proficiency`, `after_proficiency`, `met_before` and `met_after`. Proficiency uses the highest declared level in each roster, with zero for a missing skill. `role_coverage_before` and `role_coverage_after` each contain covered and missing required capabilities, and `newly_covered_roles` shows which requirements the candidate adds. Accepted members use assigned roles. FULLSTACK expands to Frontend and Backend. The candidate uses the requested role or their primary role. When an invitation is pending for this team, its recorded role applies.
+
+For eligibility the candidate must have an active student account, a profile in the same confirmed program and no accepted membership or team leadership. The projected roster must fit both size limits. The topic must be available with an active supervisor and positive remaining quota. The route returns 401 for missing credentials, 403 for users outside the accepted roster or another account role, 404 for a missing team/topic or a missing caller or eligible candidate profile, 409 for eligibility conflicts and 422 for malformed input. Eligibility conflicts include closed invitations and roles that disagree with an existing pending invitation.
+
+The preview holds a shared lock on the team row while reading the accepted roster. It reads current profiles, topic requirements and quota. Invitations and applications follow the existing workflow and recheck eligibility when submitted.
+
 ## Teammate ranking
 
 Without a team, context is the requesting student. If the student is an accepted member or leader of a team, use that team's accepted roster plus its leader, counting each profile once. Only FORMING teams with a free place receive recommendations (otherwise 409). Team roles use accepted `role_in_team`; a leader without an accepted roster entry uses their profile role. Invitations do not count as membership. Conflicting existing team contexts return 409.
